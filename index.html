@@ -136,10 +136,12 @@
         <div class="bg-white rounded-2xl shadow-sm p-3.5 sm:p-4 border-l-4 border-brand-500">
           <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Total Barang</p>
           <p id="stat-total" class="text-2xl font-bold text-brand-700 mt-1">0</p>
+          <p id="stat-total-sub" class="text-[11px] text-gray-400 mt-0.5">Stok awal: 50</p>
         </div>
         <div class="bg-white rounded-2xl shadow-sm p-3.5 sm:p-4 border-l-4 border-amber-400">
           <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Sedang Dipinjam</p>
           <p id="stat-pinjam" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+          <p id="stat-pinjam-unit" class="text-[11px] text-gray-400 mt-0.5">0 unit keluar</p>
         </div>
         <div class="bg-white rounded-2xl shadow-sm p-3.5 sm:p-4 border-l-4 border-emerald-500">
           <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Dikembalikan</p>
@@ -301,10 +303,15 @@
         </div>
 
         <!-- Update Total Barang -->
-        <div class="flex items-center gap-2 bg-gray-50 p-3 rounded-2xl">
-          <label for="edit-total" class="text-xs sm:text-sm text-gray-600 font-semibold shrink-0">Total Stok Barang:</label>
-          <input id="edit-total" type="number" min="0" class="w-full min-w-[70px] border border-gray-300 bg-white rounded-xl px-3 py-2 text-sm font-bold text-center focus:border-brand-500 outline-none">
-          <button id="btn-save-total" type="button" onclick="saveTotalBarang()" class="px-4 py-2 bg-brand-600 text-white rounded-xl text-xs sm:text-sm font-semibold shrink-0 active:scale-95 transition">Simpan</button>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-gray-50 p-3 rounded-2xl">
+          <div class="shrink-0">
+            <label for="edit-total" class="text-xs sm:text-sm text-gray-700 font-semibold block">Total Stok Awal Barang:</label>
+            <span id="admin-stock-summary" class="text-[11px] text-gray-500">Tersedia: 50 | Dipinjam: 0</span>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+            <input id="edit-total" type="number" min="0" class="w-full sm:w-28 border border-gray-300 bg-white rounded-xl px-3 py-2 text-sm font-bold text-center focus:border-brand-500 outline-none">
+            <button id="btn-save-total" type="button" onclick="saveTotalBarang()" class="px-4 py-2 bg-brand-600 text-white rounded-xl text-xs sm:text-sm font-semibold shrink-0 active:scale-95 transition">Simpan</button>
+          </div>
         </div>
 
         <!-- Quick Admin Actions -->
@@ -416,7 +423,10 @@
     <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 sm:p-6 w-full max-w-md max-h-[92vh] overflow-y-auto sheet-in">
       <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-4 sm:hidden"></div>
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-bold text-gray-800"><i class="fas fa-hand-holding text-emerald-500 mr-2"></i>Pengambilan Barang</h3>
+        <div>
+          <h3 class="text-lg font-bold text-gray-800"><i class="fas fa-hand-holding text-emerald-500 mr-2"></i>Pengambilan Barang</h3>
+          <p id="fp-stock-hint" class="text-xs text-emerald-600 font-semibold mt-0.5">Stok tersedia: 50 unit</p>
+        </div>
         <button type="button" onclick="closeModal('modal-pinjam')" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center"><i class="fas fa-times"></i></button>
       </div>
       <form id="form-pinjam" class="space-y-3.5">
@@ -562,6 +572,25 @@
 
     function defaultData() {
       return { totalBarang: 50, transactions: [], anggota: {} };
+    }
+
+    // ===== KALKULASI STOK OTOMATIS =====
+    // Menghitung total unit yang sedang dipinjam (status 'pinjam' & 'menunggu' verifikasi)
+    function getBorrowedUnits(txList = appData.transactions) {
+      return (txList || []).reduce((sum, t) => {
+        if (t.status === "pinjam" || t.status === "menunggu") {
+          const qty = Number(t.jumlah);
+          return sum + (Number.isFinite(qty) && qty > 0 ? qty : 1);
+        }
+        return sum;
+      }, 0);
+    }
+
+    // Menghitung sisa total barang tersedia = stok awal - total unit sedang dipinjam
+    function getAvailableStock(baseTotal = appData.totalBarang, txList = appData.transactions) {
+      const base = Math.max(0, Number(baseTotal) || 0);
+      const borrowed = getBorrowedUnits(txList);
+      return Math.max(0, base - borrowed);
     }
 
     function esc(s) {
@@ -1028,8 +1057,30 @@
     // ===== MODALS & NAVIGATION =====
     function openModal(id) {
       if (id === "modal-pinjam") {
+        const available = getAvailableStock();
         document.getElementById("form-pinjam").reset();
         clearPhoto("fp-foto");
+
+        const hintEl = document.getElementById("fp-stock-hint");
+        const qtyInput = document.getElementById("fp-jumlah");
+        const submitBtn = document.getElementById("fp-submit");
+
+        if (available <= 0) {
+          hintEl.textContent = "Stok barang habis (0 unit tersedia)";
+          hintEl.className = "text-xs text-rose-600 font-semibold mt-0.5";
+          qtyInput.value = 0;
+          qtyInput.max = 0;
+          submitBtn.disabled = true;
+          submitBtn.classList.add("opacity-50");
+        } else {
+          hintEl.textContent = `Stok tersedia: ${available} unit`;
+          hintEl.className = "text-xs text-emerald-600 font-semibold mt-0.5";
+          qtyInput.value = 1;
+          qtyInput.max = available;
+          submitBtn.disabled = false;
+          submitBtn.classList.remove("opacity-50");
+        }
+
         document.getElementById("fp-tgl").value = localDate();
         document.getElementById("fp-jam").value = localTime();
         const est = new Date();
@@ -1158,12 +1209,18 @@
 
         const nextTransactions = processTransactions(rows);
         let nextTotal = appData.totalBarang;
+
+        // Ambil stok awal dari konfigurasi server (jika tersedia)
         if (result && typeof result === "object" && result.total_barang !== undefined) {
           const parsedTotal = Number(result.total_barang);
           if (!isNaN(parsedTotal) && parsedTotal >= 0) nextTotal = parsedTotal;
         } else if (nextTransactions.length > 0) {
           const lastTxWithTotal = [...nextTransactions].reverse().find(t => t.total_barang > 0);
-          if (lastTxWithTotal) nextTotal = lastTxWithTotal.total_barang;
+          if (lastTxWithTotal) {
+            // Jika server menyimpan sisa stok di kolom total_barang, kembalikan ke stok awal
+            const serverBorrowed = getBorrowedUnits(nextTransactions);
+            nextTotal = lastTxWithTotal.total_barang + serverBorrowed;
+          }
         }
 
         const snapshot = JSON.stringify({ total: nextTotal, tx: nextTransactions });
@@ -1213,6 +1270,10 @@
       if (!document.getElementById("tab-admin").classList.contains("hidden")) {
         const editInput = document.getElementById("edit-total");
         if (document.activeElement !== editInput) editInput.value = appData.totalBarang;
+        const summaryEl = document.getElementById("admin-stock-summary");
+        if (summaryEl) {
+          summaryEl.textContent = `Tersedia: ${getAvailableStock()} | Dipinjam: ${getBorrowedUnits()}`;
+        }
         renderMemberTable();
         renderTxTable();
       }
@@ -1223,8 +1284,18 @@
       const pinjamCount = tx.filter(t => t.status === "pinjam").length;
       const menungguCount = tx.filter(t => t.status === "menunggu").length;
       const returnedCount = tx.filter(t => t.status === "kembali").length;
-      document.getElementById("stat-total").textContent = appData.totalBarang;
+
+      const borrowedUnits = getBorrowedUnits(tx);
+      const availableStock = getAvailableStock(appData.totalBarang, tx);
+
+      document.getElementById("stat-total").textContent = availableStock;
+      const subEl = document.getElementById("stat-total-sub");
+      if (subEl) subEl.textContent = `Stok awal: ${appData.totalBarang}`;
+
       document.getElementById("stat-pinjam").textContent = pinjamCount + menungguCount;
+      const pinjamUnitEl = document.getElementById("stat-pinjam-unit");
+      if (pinjamUnitEl) pinjamUnitEl.textContent = `${borrowedUnits} unit keluar`;
+
       document.getElementById("stat-kembali").textContent = returnedCount;
       document.getElementById("stat-anggota").textContent = new Set(tx.map(t => t.nama).filter(Boolean)).size;
     }
@@ -1513,11 +1584,18 @@
       button.textContent = "...";
 
       try {
+        // Hitung sisa stok setelah perubahan status verifikasi ini
+        const simulatedTx = appData.transactions.map(item =>
+          item.id === id ? { ...item, verified: nextVerified, status: nextVerified ? "kembali" : "menunggu" } : item
+        );
+        const updatedAvailableStock = getAvailableStock(appData.totalBarang, simulatedTx);
+
         const res = await requestAppsScript("verifyTransaction", {
           id_transaksi: id,
           status: nextVerified ? "Dikembalikan" : "Menunggu Konfirmasi",
           status_verifikasi: nextVerified ? "Diverifikasi" : "Belum",
-          verified: nextVerified
+          verified: nextVerified,
+          total_barang: updatedAvailableStock
         });
 
         tx.verified = nextVerified;
@@ -1542,7 +1620,12 @@
         lastDataSnapshot = "";
         saveLocalCache();
         renderAll();
-        toast(nextVerified ? "Pengembalian berhasil diverifikasi!" : "Status diubah menjadi Belum Diverifikasi", nextVerified ? "success" : "warning");
+        toast(
+          nextVerified
+            ? `Pengembalian diverifikasi! Total barang kembali menjadi ${updatedAvailableStock} unit.`
+            : "Status diubah menjadi Belum Diverifikasi",
+          nextVerified ? "success" : "warning"
+        );
         await syncTransactionsFromSheets(true);
       } catch (err) {
         toast(`Gagal memperbarui verifikasi: ${briefApiError(err)}`, "error");
@@ -1568,6 +1651,12 @@
         return;
       }
 
+      const availableStock = getAvailableStock();
+      if (jumlah > availableStock) {
+        toast(`Stok tidak mencukupi! Sisa barang tersedia: ${availableStock} unit.`, "error");
+        return;
+      }
+
       submitBtn.disabled = true;
       submitBtn.textContent = "Menyimpan...";
       saveInFlight = true;
@@ -1578,13 +1667,14 @@
 
         const currentStar = appData.anggota[nama]?.bintang ?? 3;
         const transactionId = uid();
+        const remainingAfterBorrow = Math.max(0, availableStock - jumlah);
 
         const payload = {
           id_transaksi: transactionId,
           nama_peminjam: nama,
           nama_barang: barang,
           jumlah,
-          total_barang: appData.totalBarang,
+          total_barang: remainingAfterBorrow,
           tgl_pinjam: tgl,
           waktu_pinjam: jam,
           estimasi_tgl_kembali: est,
@@ -1601,6 +1691,7 @@
 
         appData.transactions.unshift({
           id: transactionId, nama, barang, jumlah,
+          total_barang: remainingAfterBorrow,
           tglAmbil: tgl, jamAmbil: jam, tglKembaliEst: est,
           tglKembali: "", jamKembali: "",
           status: "pinjam", verified: false, sanksi: "",
@@ -1613,7 +1704,7 @@
         saveLocalCache();
         renderAll();
         closeModal("modal-pinjam");
-        toast("Peminjaman berhasil dicatat!");
+        toast(`Peminjaman dicatat! Sisa total barang: ${remainingAfterBorrow} unit.`);
         await syncTransactionsFromSheets(true);
       } catch (err) {
         toast(`Gagal menyimpan: ${briefApiError(err)}`, "error");
@@ -1700,7 +1791,7 @@
         saveLocalCache();
         renderAll();
         closeModal("modal-kembali");
-        toast("Pengembalian dikirim! Status: Menunggu Konfirmasi Admin.");
+        toast("Pengembalian dikirim! Menunggu verifikasi admin agar stok kembali.");
         await syncTransactionsFromSheets(true);
         populateKembali();
       } catch (err) {
@@ -1765,6 +1856,12 @@
       const v = parseInt(input.value);
       if (isNaN(v) || v < 0) { toast("Angka tidak valid", "error"); return; }
 
+      const borrowed = getBorrowedUnits();
+      if (v < borrowed) {
+        toast(`Stok awal tidak boleh kurang dari jumlah yang sedang dipinjam (${borrowed} unit)`, "error");
+        return;
+      }
+
       btn.disabled = true;
       btn.textContent = "...";
       try {
@@ -1773,7 +1870,7 @@
         lastDataSnapshot = "";
         saveLocalCache();
         renderAll();
-        toast("Stok total diperbarui!");
+        toast("Stok awal diperbarui!");
       } catch (err) {
         toast(`Gagal update: ${briefApiError(err)}`, "error");
       } finally {
@@ -1792,7 +1889,7 @@
         saveLocalCache();
         renderAll();
         populateKembali();
-        toast("Transaksi dihapus!");
+        toast("Transaksi dihapus & stok diperbarui!");
         await syncTransactionsFromSheets(true);
       } catch (err) {
         toast(`Gagal menghapus: ${briefApiError(err)}`, "error");
