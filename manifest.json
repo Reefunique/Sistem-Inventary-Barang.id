@@ -1,6 +1,6 @@
 {
-  "name": "Sistem Inventaris — Peminjaman & Pengembalian Barang",
-  "short_name": "Inventaris",
+  "name": "Sistem Inventaris Barang — Peminjaman & Pengembalian Barang",
+  "short_name": "Sistem Inventaris Barang",
   "description": "Aplikasi pencatatan peminjaman, pengembalian, stok barang, dan verifikasi admin terintegrasi.",
   "start_url": "./index.html",
   "scope": "./",
