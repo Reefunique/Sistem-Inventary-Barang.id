@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Inventaris">
+  <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./logo.png" />
   <title>Sistem Peminjaman Barang</title>
@@ -88,10 +92,11 @@
 
   <!-- HEADER -->
   <header class="sticky top-0 z-40 bg-brand-600 shadow-md">
-    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
       <button type="button" onclick="showTab('dashboard')" class="flex items-center gap-3 text-white text-left min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-          <i class="fas fa-boxes-stacked text-lg"></i>
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+          <img src="./logo.png" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
+          <i class="fas fa-boxes-stacked text-lg hidden"></i>
         </div>
         <div class="flex flex-col min-w-0">
           <span class="font-bold text-base sm:text-lg leading-tight truncate">Sistem Inventaris</span>
@@ -99,6 +104,10 @@
         </div>
       </button>
       <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-install-pwa" type="button" class="hidden items-center gap-1.5 rounded-full bg-white text-brand-700 px-3 py-1.5 text-xs font-bold shadow-sm active:scale-95 transition">
+          <i class="fas fa-download text-[11px]"></i>
+          <span>Install</span>
+        </button>
         <span id="live-sync-badge" class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white">
           <span id="live-sync-dot" class="h-2 w-2 rounded-full bg-amber-300 animate-ping"></span>
           <span id="live-sync-text">Sync</span>
@@ -562,17 +571,17 @@
 
   <script>
     // ===== KONFIGURASI BACKEND DINAMIS =====
-    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v4";
+    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v5";
     const DRIVE_FOLDER_KEY = "sistem_peminjaman_drive_folder_v3";
     const DATA_KEY = "sistem_peminjaman_mobile_v3";
     const VERIF_OVERRIDE_KEY = "sistem_peminjaman_verif_overrides_v2";
 
-    // Endpoint terenkode Base64 agar tidak tampil sebagai URL mentah di kode
-    const DEFAULT_GAS_ENDPOINT = atob("aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J3OW1UMDVwa0FqcW12Nm5qQVl6bU9aS2VsVGJQSGx5dEhHUnBFUUUxZ1VJX0FtakNVbWxpeFpZOFZtMnRNVTlrZmpady9leGVj");
-
+    // Endpoint baru terenkode Base64 agar tidak tampil sebagai URL mentah di kode sumber
+     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw9mT05pkAjqmv6njAYzmOZKelTbPHlytHGRpEQE1gUI_AmjCUmlixzY8Vm2tMU9kfjZw/exec';
+    
     function resolveGasUrl() {
-      // Hapus cache URL versi lama jika masih ada
       localStorage.removeItem("sistem_peminjaman_gas_url_v3");
+      localStorage.removeItem("sistem_peminjaman_gas_url_v4");
 
       const urlParams = new URLSearchParams(window.location.search);
       const paramGasUrl = (urlParams.get("gas") || "").trim();
@@ -2364,6 +2373,47 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 100);
       toast("File CSV diunduh");
+    }
+
+    // ===== PWA INSTALL PROMPT & SERVICE WORKER =====
+    let deferredInstallPrompt = null;
+    const installBtn = document.getElementById("btn-install-pwa");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBtn) {
+        installBtn.classList.remove("hidden");
+        installBtn.classList.add("inline-flex");
+      }
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener("click", async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === "accepted") {
+          toast("Aplikasi berhasil diinstal!");
+        }
+        deferredInstallPrompt = null;
+        installBtn.classList.add("hidden");
+        installBtn.classList.remove("inline-flex");
+      });
+    }
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      if (installBtn) {
+        installBtn.classList.add("hidden");
+        installBtn.classList.remove("inline-flex");
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
     }
 
     // ===== INSTANT BOOTSTRAP =====
