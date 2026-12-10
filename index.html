@@ -8,7 +8,6 @@
   <link rel="apple-touch-icon" href="./logo.png" />
   <title>Sistem Peminjaman Barang</title>
 
-  <!-- Preconnect untuk mempercepat muat font & CDN -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -65,7 +64,11 @@
       <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center mx-auto mb-3 text-xl">
         <i class="fas fa-exclamation-triangle"></i>
       </div>
-      <p id="confirm-msg" class="text-gray-800 text-base font-semibold mb-6 text-center leading-relaxed"></p>
+      <p id="confirm-msg" class="text-gray-800 text-base font-semibold mb-4 text-center leading-relaxed"></p>
+      <div id="confirm-keyword-wrap" class="hidden mb-4">
+        <label for="confirm-keyword-input" class="block text-xs text-gray-500 text-center mb-1.5">Ketik <strong class="text-rose-600">RESET</strong> untuk mengonfirmasi:</label>
+        <input id="confirm-keyword-input" type="text" placeholder="RESET" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-center font-bold uppercase tracking-widest text-sm focus:border-rose-500 outline-none">
+      </div>
       <div class="grid grid-cols-2 gap-3">
         <button id="confirm-no" type="button" class="py-3 rounded-2xl bg-gray-100 text-gray-700 font-semibold active:scale-95 transition">Batal</button>
         <button id="confirm-yes" type="button" class="py-3 rounded-2xl bg-rose-500 text-white font-semibold active:scale-95 transition shadow-md shadow-rose-200">Ya, Lanjutkan</button>
@@ -97,7 +100,8 @@
       </button>
       <div class="flex items-center gap-2 shrink-0">
         <span id="live-sync-badge" class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white">
-          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>Live
+          <span id="live-sync-dot" class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="live-sync-text">Live</span>
         </span>
         <button type="button" onclick="syncTransactionsFromSheets(false)" class="w-9 h-9 rounded-xl bg-white/15 text-white flex items-center justify-center active:scale-90 transition" aria-label="Sinkronkan Data">
           <i id="sync-icon" class="fas fa-arrows-rotate text-sm"></i>
@@ -133,8 +137,12 @@
       <!-- 4 Metric Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl shadow-sm p-3.5 sm:p-4 border-l-4 border-brand-500">
-          <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Total Barang</p>
-          <p id="stat-total" class="text-2xl font-bold text-brand-700 mt-1">0</p>
+          <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Stok Tersedia</p>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <p id="stat-total" class="text-2xl font-bold text-brand-700">0</p>
+            <span id="stat-total-base" class="text-[11px] font-medium text-gray-400">/ 0</span>
+          </div>
+          <p id="stat-hilang-note" class="hidden text-[10px] font-semibold text-rose-500 mt-0.5"></p>
         </div>
         <div class="bg-white rounded-2xl shadow-sm p-3.5 sm:p-4 border-l-4 border-amber-400">
           <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Sedang Dipinjam</p>
@@ -173,22 +181,28 @@
 
       <!-- History Section -->
       <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-gray-800"><i class="fas fa-clock-rotate-left text-brand-500 mr-1.5"></i>Riwayat Transaksi</h2>
             <p class="text-xs text-gray-500 mt-0.5">Transaksi terbaru tampil paling atas.</p>
           </div>
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist">
-            <button type="button" data-history-filter="all" class="history-filter px-3.5 py-1.5 rounded-xl bg-brand-500 text-white text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="true">Semua</button>
-            <button type="button" data-history-filter="pinjam" class="history-filter px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="false">Dipinjam</button>
-            <button type="button" data-history-filter="menunggu" class="history-filter px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="false">Menunggu Konfirmasi</button>
-            <button type="button" data-history-filter="kembali" class="history-filter px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="false">Dikembalikan</button>
+          <div class="relative w-full sm:w-64">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+            <input id="history-search" type="search" oninput="renderHistory()" placeholder="Cari nama, barang, ID..." class="w-full border border-gray-200 bg-gray-50 rounded-xl pl-8 pr-3 py-2 text-xs sm:text-sm outline-none focus:border-brand-500 focus:bg-white transition">
           </div>
+        </div>
+
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-3" role="tablist">
+          <button type="button" data-history-filter="all" class="history-filter px-3.5 py-1.5 rounded-xl bg-brand-500 text-white text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="true">Semua</button>
+          <button type="button" data-history-filter="pinjam" class="history-filter px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="false">Dipinjam</button>
+          <button type="button" data-history-filter="menunggu" class="history-filter px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="false">Menunggu Konfirmasi</button>
+          <button type="button" data-history-filter="kembali" class="history-filter px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="false">Dikembalikan</button>
+          <button type="button" data-history-filter="hilang" class="history-filter px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-600 text-xs sm:text-sm font-semibold shrink-0 transition" role="tab" aria-selected="false">Hilang</button>
         </div>
 
         <div id="history-empty" class="hidden text-center py-10 text-gray-400 text-sm">
           <i class="fas fa-inbox text-4xl mb-2 block"></i>
-          <p>Belum ada riwayat transaksi.</p>
+          <p id="history-empty-text">Belum ada riwayat transaksi.</p>
         </div>
 
         <!-- Mobile Card List -->
@@ -268,7 +282,7 @@
               <label for="drive-folder-input" class="block text-xs font-bold text-gray-700">
                 <i class="fab fa-google-drive text-emerald-600 mr-1"></i>Folder Foto Ambil &amp; Kembali (Google Drive)
               </label>
-              <a id="drive-folder-link" href="https://drive.google.com/drive/folders/1fYuwE4UY0M9Ehx_xrsxWQRcP358d5mln?usp=drive_link" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-brand-600 hover:underline">
+              <a id="drive-folder-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] font-semibold text-brand-600 hover:underline">
                 <i class="fas fa-arrow-up-right-from-square mr-1"></i>Buka Folder
               </a>
             </div>
@@ -278,7 +292,7 @@
                 Simpan Folder
               </button>
             </div>
-            <p class="text-[11px] text-gray-500 mt-1">Semua foto pengambilan &amp; pengembalian otomatis diunggah ke folder Google Drive ini.</p>
+            <p class="text-[11px] text-gray-500 mt-1">Foto pengambilan &amp; pengembalian otomatis dikompres lalu diunggah ke folder Google Drive ini.</p>
           </div>
 
           <div class="pt-2.5 border-t border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
@@ -293,25 +307,20 @@
               </button>
               <button id="btn-reload-sheet" type="button" onclick="reloadFromSpreadsheet()" class="inline-flex items-center gap-1.5 font-semibold text-brand-600 hover:text-brand-700 active:scale-95 transition">
                 <i id="reload-sheet-icon" class="fas fa-arrows-rotate"></i>
-                <span>Muat Ulang dari Spreadsheet</span>
+                <span>Muat Ulang</span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Update Total Barang -->
-        <div class="flex items-center gap-2 bg-gray-50 p-3 rounded-2xl">
-          <label for="edit-total" class="text-xs sm:text-sm text-gray-600 font-semibold shrink-0">Total Stok Barang:</label>
-          <input id="edit-total" type="number" min="0" class="w-full min-w-[70px] border border-gray-300 bg-white rounded-xl px-3 py-2 text-sm font-bold text-center focus:border-brand-500 outline-none">
-          <button id="btn-save-total" type="button" onclick="saveTotalBarang()" class="px-4 py-2 bg-brand-600 text-white rounded-xl text-xs sm:text-sm font-semibold shrink-0 active:scale-95 transition">Simpan</button>
-        </div>
-
-        <!-- Quick Admin Actions -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <button type="button" onclick="openModal('modal-kembali')" class="py-2.5 px-3 bg-amber-500 text-white rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-1.5">
-            <i class="fas fa-rotate-left"></i><span>Catat Kembali</span>
-          </button>
-          <button type="button" onclick="confirmAction('Reset semua data di Spreadsheet? Tindakan ini tidak dapat dibatalkan.', resetData)" class="py-2.5 px-3 bg-rose-500 text-white rounded-xl text-xs sm:text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-1.5">
+        <!-- Update Total Barang & Reset -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div class="flex items-center gap-2 bg-gray-50 p-3 rounded-2xl flex-1">
+            <label for="edit-total" class="text-xs sm:text-sm text-gray-600 font-semibold shrink-0">Stok Awal Barang:</label>
+            <input id="edit-total" type="number" min="0" class="w-full min-w-[70px] border border-gray-300 bg-white rounded-xl px-3 py-2 text-sm font-bold text-center focus:border-brand-500 outline-none">
+            <button id="btn-save-total" type="button" onclick="saveTotalBarang()" class="px-4 py-2 bg-brand-600 text-white rounded-xl text-xs sm:text-sm font-semibold shrink-0 active:scale-95 transition">Simpan</button>
+          </div>
+          <button type="button" onclick="confirmAction('Reset semua data transaksi di Spreadsheet? Ketik RESET di bawah untuk melanjutkan.', resetData, 'RESET')" class="py-3 px-4 bg-rose-500 text-white rounded-2xl text-xs sm:text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-1.5 shrink-0">
             <i class="fas fa-trash-can"></i><span>Reset Data</span>
           </button>
         </div>
@@ -355,7 +364,11 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-2 sm:flex gap-2 mb-4 items-end">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4 items-end">
+          <div>
+            <label class="text-[11px] font-semibold text-gray-500 block mb-1">Cari Transaksi</label>
+            <input id="tx-search" type="search" oninput="renderTxTable()" placeholder="Nama / Barang / ID..." class="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none focus:border-brand-500 focus:bg-white">
+          </div>
           <div>
             <label class="text-[11px] font-semibold text-gray-500 block mb-1">Mode Filter</label>
             <select id="tx-filter-mode" onchange="renderTxTable()" class="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none">
@@ -368,7 +381,7 @@
             <label class="text-[11px] font-semibold text-gray-500 block mb-1">Pilih Tanggal</label>
             <input id="tx-filter-date" type="date" onchange="renderTxTable()" class="w-full border border-gray-200 bg-gray-50 rounded-xl px-3 py-2 text-xs sm:text-sm outline-none">
           </div>
-          <button type="button" onclick="document.getElementById('tx-filter-date').value='';renderTxTable()" class="col-span-2 sm:col-span-1 py-2 px-3 bg-gray-100 text-gray-600 rounded-xl text-xs sm:text-sm font-medium active:scale-95">Reset Filter</button>
+          <button type="button" onclick="document.getElementById('tx-filter-date').value='';document.getElementById('tx-search').value='';renderTxTable()" class="py-2 px-3 bg-gray-100 text-gray-600 rounded-xl text-xs sm:text-sm font-medium active:scale-95">Reset Filter</button>
         </div>
 
         <div class="overflow-x-auto">
@@ -421,12 +434,14 @@
       <form id="form-pinjam" class="space-y-3.5">
         <div>
           <label for="fp-nama" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Nama Peminjam *</label>
-          <input id="fp-nama" required placeholder="Contoh: Budi Santoso" class="w-full border border-gray-300 rounded-2xl px-3.5 py-2.5 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-none mt-1">
+          <input id="fp-nama" list="member-suggestions" required placeholder="Contoh: Budi Santoso" class="w-full border border-gray-300 rounded-2xl px-3.5 py-2.5 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-none mt-1">
+          <datalist id="member-suggestions"></datalist>
         </div>
         <div class="grid grid-cols-3 gap-2.5">
           <div class="col-span-2">
             <label for="fp-barang" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Nama Barang *</label>
-            <input id="fp-barang" required placeholder="Contoh: Bor Listrik" class="w-full border border-gray-300 rounded-2xl px-3.5 py-2.5 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-none mt-1">
+            <input id="fp-barang" list="item-suggestions" required placeholder="Contoh: Bor Listrik" class="w-full border border-gray-300 rounded-2xl px-3.5 py-2.5 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-100 outline-none mt-1">
+            <datalist id="item-suggestions"></datalist>
           </div>
           <div>
             <label for="fp-jumlah" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Jumlah *</label>
@@ -449,10 +464,13 @@
         </div>
         <div>
           <label for="fp-foto" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Foto Barang (Opsional)</label>
-          <input id="fp-foto" type="file" accept="image/*" capture="environment" class="w-full border border-gray-300 rounded-2xl px-3 py-2 text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 mt-1">
-          <div id="fp-foto-preview" class="hidden mt-2.5 flex items-center gap-3 bg-gray-50 p-2 rounded-2xl border">
-            <img id="fp-foto-img" class="photo-preview h-16 w-16 rounded-xl object-cover border cursor-pointer" alt="Pratinjau foto">
-            <button type="button" onclick="clearPhoto('fp-foto')" class="text-xs font-semibold text-rose-500 py-1 px-2">Hapus Foto</button>
+          <input id="fp-foto" type="file" accept="image/*" class="w-full border border-gray-300 rounded-2xl px-3 py-2 text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 mt-1">
+          <div id="fp-foto-preview" class="hidden mt-2.5 flex items-center justify-between gap-3 bg-gray-50 p-2 rounded-2xl border">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img id="fp-foto-img" class="photo-preview h-14 w-14 rounded-xl object-cover border cursor-pointer shrink-0" alt="Pratinjau foto">
+              <span class="photo-compress-info text-[11px] text-emerald-700 font-medium leading-tight"></span>
+            </div>
+            <button type="button" onclick="clearPhoto('fp-foto')" class="text-xs font-semibold text-rose-500 py-1 px-2 shrink-0">Hapus</button>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3 pt-2">
@@ -497,10 +515,13 @@
         </div>
         <div>
           <label for="fk-foto" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Foto Kondisi Barang (Opsional)</label>
-          <input id="fk-foto" type="file" accept="image/*" capture="environment" class="w-full border border-gray-300 rounded-2xl px-3 py-2 text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 mt-1">
-          <div id="fk-foto-preview" class="hidden mt-2.5 flex items-center gap-3 bg-gray-50 p-2 rounded-2xl border">
-            <img id="fk-foto-img" class="photo-preview h-16 w-16 rounded-xl object-cover border cursor-pointer" alt="Pratinjau foto">
-            <button type="button" onclick="clearPhoto('fk-foto')" class="text-xs font-semibold text-rose-500 py-1 px-2">Hapus Foto</button>
+          <input id="fk-foto" type="file" accept="image/*" class="w-full border border-gray-300 rounded-2xl px-3 py-2 text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 mt-1">
+          <div id="fk-foto-preview" class="hidden mt-2.5 flex items-center justify-between gap-3 bg-gray-50 p-2 rounded-2xl border">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img id="fk-foto-img" class="photo-preview h-14 w-14 rounded-xl object-cover border cursor-pointer shrink-0" alt="Pratinjau foto">
+              <span class="photo-compress-info text-[11px] text-emerald-700 font-medium leading-tight"></span>
+            </div>
+            <button type="button" onclick="clearPhoto('fk-foto')" class="text-xs font-semibold text-rose-500 py-1 px-2 shrink-0">Hapus</button>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3 pt-2">
@@ -535,32 +556,54 @@
   </div>
 
   <script>
-    // ===== KONFIGURASI GOOGLE APPS SCRIPT & FOLDER DRIVE =====
-    const DEFAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwwcD18Q3wGtgATOkyZjTX40-6D9OpejbLU_kAVS98mYkm7nuU3Kr7WZRc821V4Njgc/exec";
-    const DELETE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbykfKI15tYM09En17c6L38Cy1pxqOmrHMKfQCe1aL6PmrN1fLDfNOKEoaFHiPmpd31Z/exec";
-    const DEFAULT_DRIVE_FOLDER_ID = "1fYuwE4UY0M9Ehx_xrsxWQRcP358d5mln";
-    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v1";
-    const DRIVE_FOLDER_KEY = "sistem_peminjaman_drive_folder_v1";
-    const DATA_KEY = "sistem_peminjaman_mobile_v2";
+    // ===== KONFIGURASI DINAMIS (TANPA HARDCODE ID SENSITIF) =====
+    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v2";
+    const DRIVE_FOLDER_KEY = "sistem_peminjaman_drive_folder_v2";
+    const DATA_KEY = "sistem_peminjaman_mobile_v3";
+    const VERIF_OVERRIDE_KEY = "sistem_peminjaman_verif_overrides_v2";
 
-    let WEB_APP_URL = localStorage.getItem(GAS_URL_KEY) || DEFAULT_WEB_APP_URL;
-    let DRIVE_FOLDER_ID = localStorage.getItem(DRIVE_FOLDER_KEY) || DEFAULT_DRIVE_FOLDER_ID;
+    // Mendukung parameter ?gas=... di URL saat pertama kali dibagikan ke user
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramGasUrl = urlParams.get("gas");
+    if (paramGasUrl && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(paramGasUrl)) {
+      localStorage.setItem(GAS_URL_KEY, paramGasUrl.trim());
+    }
+
+    let WEB_APP_URL = localStorage.getItem(GAS_URL_KEY) || "";
+    let DRIVE_FOLDER_ID = localStorage.getItem(DRIVE_FOLDER_KEY) || "";
     let isGasConnected = false;
 
     let appData = defaultData();
+    let verifiedOverrides = loadVerifiedOverrides();
     let gasSyncInFlight = false;
+    let activeMutations = 0;
     let lastDataSnapshot = "";
     let isAdmin = false;
     let chartInstance = null;
     let filteredTx = [];
     let confirmCb = null;
+    let confirmRequiredKeyword = "";
     let historyFilter = "all";
     let historyExpanded = false;
-    let saveInFlight = false;
     let autoSyncTimer = null;
 
     function defaultData() {
       return { totalBarang: 50, transactions: [], anggota: {} };
+    }
+
+    function loadVerifiedOverrides() {
+      try {
+        const raw = localStorage.getItem(VERIF_OVERRIDE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveVerifiedOverrides() {
+      try {
+        localStorage.setItem(VERIF_OVERRIDE_KEY, JSON.stringify(verifiedOverrides));
+      } catch {}
     }
 
     function esc(s) {
@@ -609,6 +652,17 @@
       return raw;
     }
 
+    function updateDriveFolderLink() {
+      const link = document.getElementById("drive-folder-link");
+      if (!link) return;
+      if (DRIVE_FOLDER_ID) {
+        link.href = `https://drive.google.com/drive/folders/${encodeURIComponent(DRIVE_FOLDER_ID)}?usp=drive_link`;
+        link.classList.remove("hidden");
+      } else {
+        link.classList.add("hidden");
+      }
+    }
+
     function saveDriveFolder() {
       const input = document.getElementById("drive-folder-input");
       const folderId = extractDriveFolderId(input.value);
@@ -619,29 +673,83 @@
       DRIVE_FOLDER_ID = folderId;
       localStorage.setItem(DRIVE_FOLDER_KEY, DRIVE_FOLDER_ID);
       input.value = DRIVE_FOLDER_ID;
-      const link = document.getElementById("drive-folder-link");
-      if (link) link.href = `https://drive.google.com/drive/folders/${encodeURIComponent(DRIVE_FOLDER_ID)}?usp=drive_link`;
+      updateDriveFolderLink();
       toast("Folder Google Drive foto berhasil disimpan!");
+    }
+
+    // ===== PERHITUNGAN STOK TERSEDIA & HILANG =====
+    function isLostTransaction(t) {
+      if (!t) return false;
+      if (t.status === "hilang") return true;
+      const s = String(t.sanksi || "").toLowerCase();
+      return s.includes("hilang") || s.includes("tidak dikembalikan") || s.includes("kurang 3");
+    }
+
+    function getBorrowedUnits() {
+      return appData.transactions.reduce((sum, t) => {
+        if ((t.status === "pinjam" || t.status === "menunggu") && !isLostTransaction(t)) {
+          const qty = Number(t.jumlah);
+          return sum + (Number.isFinite(qty) && qty > 0 ? qty : 1);
+        }
+        return sum;
+      }, 0);
+    }
+
+    function getLostUnits() {
+      return appData.transactions.reduce((sum, t) => {
+        if (isLostTransaction(t)) {
+          const qty = Number(t.jumlah);
+          return sum + (Number.isFinite(qty) && qty > 0 ? qty : 1);
+        }
+        return sum;
+      }, 0);
+    }
+
+    function getAvailableStock() {
+      const base = Math.max(0, Number(appData.totalBarang) || 0);
+      return Math.max(0, base - getBorrowedUnits() - getLostUnits());
     }
 
     // ===== PENGATURAN KONEKSI GOOGLE APPS SCRIPT =====
     function updateGasConnectionUI(state, customText = "") {
       const statusEl = document.getElementById("gas-connection-status");
       const urlInput = document.getElementById("gas-url-input");
+      const liveDot = document.getElementById("live-sync-dot");
+      const liveText = document.getElementById("live-sync-text");
+
       if (urlInput && document.activeElement !== urlInput) urlInput.value = WEB_APP_URL;
-      if (!statusEl) return;
 
       if (state === "connected") {
         isGasConnected = true;
-        statusEl.className = "font-bold text-emerald-600";
-        statusEl.textContent = customText || "Terhubung (Google Spreadsheet)";
+        if (statusEl) {
+          statusEl.className = "font-bold text-emerald-600";
+          statusEl.textContent = customText || "Terhubung (Google Spreadsheet)";
+        }
+        if (liveDot) liveDot.className = "h-2 w-2 rounded-full bg-emerald-400 animate-pulse";
+        if (liveText) liveText.textContent = "Live";
       } else if (state === "connecting") {
-        statusEl.className = "font-bold text-amber-600";
-        statusEl.textContent = customText || "Menghubungkan ke Google Spreadsheet...";
+        if (statusEl) {
+          statusEl.className = "font-bold text-amber-600";
+          statusEl.textContent = customText || "Menghubungkan ke Google Spreadsheet...";
+        }
+        if (liveDot) liveDot.className = "h-2 w-2 rounded-full bg-amber-300 animate-ping";
+        if (liveText) liveText.textContent = "Sync";
+      } else if (state === "unconfigured") {
+        isGasConnected = false;
+        if (statusEl) {
+          statusEl.className = "font-bold text-amber-600";
+          statusEl.textContent = "Belum dikonfigurasi (Mode Lokal)";
+        }
+        if (liveDot) liveDot.className = "h-2 w-2 rounded-full bg-amber-300";
+        if (liveText) liveText.textContent = "Lokal";
       } else {
         isGasConnected = false;
-        statusEl.className = "font-bold text-rose-600";
-        statusEl.textContent = customText || "Terputus / Gagal Terhubung";
+        if (statusEl) {
+          statusEl.className = "font-bold text-rose-600";
+          statusEl.textContent = customText || "Terputus / Gagal Terhubung";
+        }
+        if (liveDot) liveDot.className = "h-2 w-2 rounded-full bg-rose-400";
+        if (liveText) liveText.textContent = "Offline";
       }
     }
 
@@ -679,7 +787,7 @@
       updateGasConnectionUI("connecting", "Menyimpan & menyinkronkan...");
 
       try {
-        const totalVal = parseInt(document.getElementById("edit-total").value);
+        const totalVal = parseInt(document.getElementById("edit-total").value, 10);
         if (!isNaN(totalVal) && totalVal >= 0 && totalVal !== appData.totalBarang) {
           await requestAppsScript("updateTotalBarang", { total_barang: totalVal });
           appData.totalBarang = totalVal;
@@ -755,20 +863,43 @@
       return false;
     }
 
-    function detectTransactionState(r) {
+    function detectTransactionState(r, id, sanksiStr) {
       const rawStatus = String(getField(r, ["status_pengembalian", "statusKembali", "status_kembali", "status", "Status"])).trim().toLowerCase();
       const tglK = String(getField(r, ["tgl_kembali", "tanggal_kembali", "tglKembali", "return_date"])).trim();
       const jamK = String(getField(r, ["waktu_kembali", "jam_kembali", "jamKembali", "return_time"])).trim();
-      const hasReturnDate = (tglK && tglK !== "-" && /\d/.test(tglK)) || (jamK && jamK !== "-" && /\d/.test(jamK));
-      const verified = parseVerifiedFlag(r);
+      const hasReturnDate = Boolean((tglK && tglK !== "-") || (jamK && jamK !== "-"));
+      const serverVerified = parseVerifiedFlag(r);
+      const sLow = String(sanksiStr || "").toLowerCase();
+      const isLost = rawStatus.includes("hilang") || sLow.includes("hilang") || sLow.includes("tidak dikembalikan") || sLow.includes("kurang 3");
 
-      if (rawStatus.includes("menunggu")) return { status: "menunggu", verified: false };
+      const hasLocalOverride = id && Object.prototype.hasOwnProperty.call(verifiedOverrides, id);
+      if (hasLocalOverride) {
+        const localVerif = Boolean(verifiedOverrides[id]);
+        if (serverVerified === localVerif) {
+          delete verifiedOverrides[id];
+          saveVerifiedOverrides();
+        }
+        if (isLost) return { status: "hilang", verified: localVerif };
+        return { status: localVerif ? "kembali" : "menunggu", verified: localVerif };
+      }
 
-      const returnedKeywords = ["kembali", "dikembalikan", "sudah kembali", "returned", "selesai", "tidak dikembalikan", "hilang"];
+      if (isLost) {
+        return { status: "hilang", verified: serverVerified };
+      }
+
+      if (serverVerified) {
+        return { status: "kembali", verified: true };
+      }
+
+      if (rawStatus.includes("menunggu")) {
+        return { status: "menunggu", verified: false };
+      }
+
+      const returnedKeywords = ["kembali", "dikembalikan", "sudah kembali", "returned", "selesai"];
       const isReturned = returnedKeywords.some(k => rawStatus === k || rawStatus.includes(k)) || hasReturnDate;
 
       if (!isReturned) return { status: "pinjam", verified: false };
-      return { status: verified ? "kembali" : "menunggu", verified };
+      return { status: "menunggu", verified: false };
     }
 
     function normalizeTransaction(r) {
@@ -790,16 +921,16 @@
       const fotoKembali = getField(r, ["foto_pengembalian", "fotoKembali", "photoUrlKembali", "Foto Pengembalian"]) || "";
       const totalBarang = Number(getField(r, ["total_barang", "totalBarang"]) || 0);
 
-      const state = detectTransactionState(r);
-      const hasReturnInfo = state.status === "kembali" || state.status === "menunggu";
+      const state = detectTransactionState(r, id, sanksi);
+      const hasReturnInfo = state.status === "kembali" || state.status === "menunggu" || state.status === "hilang";
 
       return {
         id, memberId, nama, barang,
         jumlah: Number.isFinite(jumlah) && jumlah > 0 ? jumlah : 1,
         total_barang: totalBarang,
         tglAmbil, jamAmbil, tglKembaliEst: tglEst,
-        tglKembali: hasReturnInfo ? tglKembali : "",
-        jamKembali: hasReturnInfo ? jamKembali : "",
+        tglKembali: hasReturnInfo ? (tglKembali || localDate()) : "",
+        jamKembali: hasReturnInfo ? (jamKembali || localTime()) : "",
         status: state.status,
         verified: state.verified,
         sanksi: hasReturnInfo ? sanksi : "",
@@ -830,9 +961,11 @@
         const key = t.id ? `id:${t.id}` : `fb:${t.nama}|${t.barang}|${t.tglAmbil}|${t.jamAmbil}`;
         const prior = byKey.get(key);
         if (!prior) { byKey.set(key, t); continue; }
-        const newer = (t.status === "kembali" || t.status === "menunggu") && !prior.tglKembali;
+        const newer = (t.status !== "pinjam") && !prior.tglKembali;
         const mergedVerified = Boolean(prior.verified || t.verified);
-        const mergedStatus = mergedVerified ? "kembali" : (prior.status === "menunggu" || t.status === "menunggu" ? "menunggu" : "pinjam");
+        let mergedStatus = t.status;
+        if (prior.status === "hilang" || t.status === "hilang") mergedStatus = "hilang";
+        else if (mergedVerified) mergedStatus = "kembali";
 
         byKey.set(key, {
           ...prior, ...t,
@@ -877,15 +1010,28 @@
       setTimeout(() => {
         el.classList.replace("toast-in", "toast-out");
         setTimeout(() => el.remove(), 250);
-      }, 2200);
+      }, 2400);
     }
 
-    function confirmAction(msg, cb) {
+    function confirmAction(msg, cb, requiredKeyword = "") {
       document.getElementById("confirm-msg").textContent = msg;
       confirmCb = cb;
+      confirmRequiredKeyword = requiredKeyword;
+
+      const kwWrap = document.getElementById("confirm-keyword-wrap");
+      const kwInput = document.getElementById("confirm-keyword-input");
+      if (requiredKeyword) {
+        kwWrap.classList.remove("hidden");
+        kwInput.value = "";
+      } else {
+        kwWrap.classList.add("hidden");
+        kwInput.value = "";
+      }
+
       const m = document.getElementById("confirm-modal");
       m.classList.remove("hidden");
       m.classList.add("flex");
+      if (requiredKeyword) setTimeout(() => kwInput.focus(), 80);
     }
 
     function closeConfirm() {
@@ -893,10 +1039,23 @@
       m.classList.add("hidden");
       m.classList.remove("flex");
       confirmCb = null;
+      confirmRequiredKeyword = "";
     }
 
-    document.getElementById("confirm-yes").addEventListener("click", () => { if (confirmCb) confirmCb(); closeConfirm(); });
+    document.getElementById("confirm-yes").addEventListener("click", async () => {
+      if (confirmRequiredKeyword) {
+        const typed = document.getElementById("confirm-keyword-input").value.trim().toUpperCase();
+        if (typed !== confirmRequiredKeyword.toUpperCase()) {
+          toast(`Ketik "${confirmRequiredKeyword}" dengan benar untuk melanjutkan`, "error");
+          return;
+        }
+      }
+      const fn = confirmCb;
+      closeConfirm();
+      if (fn) await fn();
+    });
     document.getElementById("confirm-no").addEventListener("click", closeConfirm);
+
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         closeImageViewer();
@@ -907,70 +1066,170 @@
       }
     });
 
-    // ===== PHOTO HANDLING (AUTO COMPRESS UNTUK KECEPATAN UPLOAD) =====
-    function clearPhoto(inputId) {
-      const input = document.getElementById(inputId);
-      input.value = "";
-      document.getElementById(inputId + "-preview").classList.add("hidden");
-      document.getElementById(inputId + "-img").removeAttribute("src");
+    // ===== SMART PHOTO COMPRESSION & HANDLING (TANPA MERUSAK KUALITAS) =====
+    const compressedPhotoCache = {};
+
+    function formatKB(bytes) {
+      return `${Math.max(1, Math.round((bytes || 0) / 1024))} KB`;
     }
 
-    function compressImage(file, maxWidth = 960, quality = 0.75) {
+    function clearPhoto(inputId) {
+      delete compressedPhotoCache[inputId];
+      const input = document.getElementById(inputId);
+      const previewWrap = document.getElementById(inputId + "-preview");
+      const previewImg = document.getElementById(inputId + "-img");
+      if (input) input.value = "";
+      if (previewWrap) {
+        previewWrap.classList.add("hidden");
+        const infoEl = previewWrap.querySelector(".photo-compress-info");
+        if (infoEl) infoEl.textContent = "";
+      }
+      if (previewImg) previewImg.removeAttribute("src");
+    }
+
+    function compressPhotoSmart(file, options = {}) {
+      const maxDimension = options.maxDimension || 1280;
+      const quality = options.quality || 0.84;
+      const mimeType = options.mimeType || "image/jpeg";
+
       return new Promise((resolve, reject) => {
+        if (!file) return resolve(null);
+
         const reader = new FileReader();
-        reader.onload = e => {
+        reader.onerror = () => reject(new Error("Gagal membaca file foto"));
+
+        reader.onload = (event) => {
           const img = new Image();
+          img.onerror = () => reject(new Error("Format gambar tidak valid"));
+
           img.onload = () => {
-            let w = img.width, h = img.height;
-            if (w > maxWidth) {
-              h = Math.round((h * maxWidth) / w);
-              w = maxWidth;
+            let { width, height } = img;
+
+            // Kecilkan proporsional hanya jika melebihi batas dimensi (tidak memperbesar foto kecil)
+            if (width > maxDimension || height > maxDimension) {
+              if (width >= height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
             }
+
             const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
+            canvas.width = width;
+            canvas.height = height;
+
             const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL("image/jpeg", quality));
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const compressedDataUrl = canvas.toDataURL(mimeType, quality);
+            const base64Part = compressedDataUrl.split(",")[1] || "";
+            const compressedBytes = Math.round((base64Part.length * 3) / 4);
+
+            // Jika hasil kompresi tidak lebih kecil dari file asli, pakai file asli
+            if (compressedBytes >= file.size) {
+              const originalReader = new FileReader();
+              originalReader.onload = (ev) => {
+                resolve({
+                  base64: ev.target.result,
+                  type: file.type || mimeType,
+                  name: file.name || "foto.jpg",
+                  folderId: DRIVE_FOLDER_ID,
+                  originalSize: file.size,
+                  finalSize: file.size,
+                  compressed: false
+                });
+              };
+              originalReader.onerror = () => reject(new Error("Gagal membaca file asli"));
+              originalReader.readAsDataURL(file);
+              return;
+            }
+
+            const cleanName = (file.name || "foto").replace(/\.[^/.]+$/, "") + ".jpg";
+            resolve({
+              base64: compressedDataUrl,
+              type: mimeType,
+              name: cleanName,
+              folderId: DRIVE_FOLDER_ID,
+              originalSize: file.size,
+              finalSize: compressedBytes,
+              compressed: true
+            });
           };
-          img.onerror = reject;
-          img.src = e.target.result;
+
+          img.src = event.target.result;
         };
-        reader.onerror = reject;
+
         reader.readAsDataURL(file);
       });
     }
 
-    function readPhoto(inputId) {
-      return new Promise(async resolve => {
-        const input = document.getElementById(inputId);
-        const file = input.files[0];
-        if (!file) return resolve("");
-        if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
-          toast("File harus berupa gambar maksimal 10 MB", "error");
-          clearPhoto(inputId);
-          return resolve(null);
+    async function handlePhotoInputChange(inputId) {
+      const input = document.getElementById(inputId);
+      const previewWrap = document.getElementById(inputId + "-preview");
+      const previewImg = document.getElementById(inputId + "-img");
+      const file = input && input.files ? input.files[0] : null;
+
+      delete compressedPhotoCache[inputId];
+
+      if (!file) {
+        if (previewWrap) previewWrap.classList.add("hidden");
+        return "";
+      }
+
+      if (!file.type.startsWith("image/") || file.size > 12 * 1024 * 1024) {
+        toast("File harus berupa gambar maksimal 12 MB", "error");
+        clearPhoto(inputId);
+        return null;
+      }
+
+      try {
+        const result = await compressPhotoSmart(file, {
+          maxDimension: 1280,
+          quality: 0.84,
+          mimeType: "image/jpeg"
+        });
+
+        compressedPhotoCache[inputId] = result;
+
+        if (previewImg) {
+          previewImg.src = result.base64;
+          previewImg.onclick = () => openImageViewer(result.base64, result.name);
         }
-        try {
-          const compressedBase64 = await compressImage(file);
-          document.getElementById(inputId + "-img").src = compressedBase64;
-          document.getElementById(inputId + "-preview").classList.remove("hidden");
-          resolve({
-            base64: compressedBase64,
-            type: "image/jpeg",
-            name: String(file.name || "foto.jpg"),
-            folderId: DRIVE_FOLDER_ID
-          });
-        } catch {
-          toast("Foto gagal diproses", "error");
-          clearPhoto(inputId);
-          resolve(null);
+        if (previewWrap) {
+          previewWrap.classList.remove("hidden");
+          const infoEl = previewWrap.querySelector(".photo-compress-info");
+          if (infoEl) {
+            infoEl.textContent = result.compressed
+              ? `Terkompres: ${formatKB(result.originalSize)} → ${formatKB(result.finalSize)}`
+              : `Ukuran optimal: ${formatKB(result.finalSize)}`;
+          }
         }
-      });
+
+        return result;
+      } catch (err) {
+        toast(err.message || "Foto gagal diproses", "error");
+        clearPhoto(inputId);
+        return null;
+      }
     }
 
-    document.getElementById("fp-foto").addEventListener("change", () => readPhoto("fp-foto"));
-    document.getElementById("fk-foto").addEventListener("change", () => readPhoto("fk-foto"));
+    async function getPreparedPhoto(inputId) {
+      const input = document.getElementById(inputId);
+      const file = input && input.files ? input.files[0] : null;
+      if (!file) return "";
+      if (compressedPhotoCache[inputId]) {
+        compressedPhotoCache[inputId].folderId = DRIVE_FOLDER_ID;
+        return compressedPhotoCache[inputId];
+      }
+      return await handlePhotoInputChange(inputId);
+    }
+
+    document.getElementById("fp-foto").addEventListener("change", () => handlePhotoInputChange("fp-foto"));
+    document.getElementById("fk-foto").addEventListener("change", () => handlePhotoInputChange("fk-foto"));
 
     // ===== IMAGE VIEWER =====
     function getDirectDriveImage(url) {
@@ -1024,16 +1283,34 @@
       return `<button type="button" class="photo-thumb inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-brand-50 text-brand-700 text-xs font-medium active:scale-95 transition" data-photo-src="${ss}" data-photo-alt="${sa}"><img src="${ss}" alt="${sa}" loading="lazy" class="h-6 w-6 rounded object-cover" onerror="this.style.display='none'"><span>Lihat</span></button>`;
     }
 
-    // ===== MODALS & NAVIGATION =====
+    // ===== MODALS & AUTOCOMPLETE SUGGESTIONS =====
+    function updateFormSuggestions() {
+      const memberList = document.getElementById("member-suggestions");
+      const itemList = document.getElementById("item-suggestions");
+      if (memberList) {
+        const names = [...new Set(appData.transactions.map(t => t.nama).filter(Boolean))].sort();
+        memberList.innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+      }
+      if (itemList) {
+        const items = [...new Set(appData.transactions.map(t => t.barang).filter(Boolean))].sort();
+        itemList.innerHTML = items.map(b => `<option value="${esc(b)}">`).join("");
+      }
+    }
+
     function openModal(id) {
       if (id === "modal-pinjam") {
         document.getElementById("form-pinjam").reset();
         clearPhoto("fp-foto");
-        document.getElementById("fp-tgl").value = localDate();
+        updateFormSuggestions();
+        const today = localDate();
+        document.getElementById("fp-tgl").value = today;
         document.getElementById("fp-jam").value = localTime();
         const est = new Date();
         est.setDate(est.getDate() + 3);
-        document.getElementById("fp-est").value = `${est.getFullYear()}-${String(est.getMonth() + 1).padStart(2, "0")}-${String(est.getDate()).padStart(2, "0")}`;
+        const estStr = `${est.getFullYear()}-${String(est.getMonth() + 1).padStart(2, "0")}-${String(est.getDate()).padStart(2, "0")}`;
+        const estInput = document.getElementById("fp-est");
+        estInput.value = estStr;
+        estInput.min = today;
       }
       if (id === "modal-kembali") {
         document.getElementById("form-kembali").reset();
@@ -1046,6 +1323,16 @@
       m.classList.remove("hidden");
       m.classList.add("flex");
     }
+
+    document.getElementById("fp-tgl").addEventListener("change", function() {
+      const estInput = document.getElementById("fp-est");
+      if (this.value) {
+        estInput.min = this.value;
+        if (estInput.value && estInput.value < this.value) {
+          estInput.value = this.value;
+        }
+      }
+    });
 
     function closeModal(id) {
       const m = document.getElementById(id);
@@ -1071,7 +1358,6 @@
         navDash.className = "flex flex-col items-center justify-center gap-0.5 text-brand-600 font-bold text-xs transition";
         navAdmin.className = "flex flex-col items-center justify-center gap-0.5 text-gray-400 font-medium text-xs transition";
         renderAll();
-        syncTransactionsFromSheets(true);
       } else {
         navDash.className = "flex flex-col items-center justify-center gap-0.5 text-gray-400 font-medium text-xs transition";
         navAdmin.className = "flex flex-col items-center justify-center gap-0.5 text-brand-600 font-bold text-xs transition";
@@ -1087,9 +1373,8 @@
       if (t === "admin") {
         document.getElementById("gas-url-input").value = WEB_APP_URL;
         document.getElementById("drive-folder-input").value = DRIVE_FOLDER_ID;
-        const link = document.getElementById("drive-folder-link");
-        if (link) link.href = `https://drive.google.com/drive/folders/${encodeURIComponent(DRIVE_FOLDER_ID)}?usp=drive_link`;
-        updateGasConnectionUI(isGasConnected ? "connected" : "disconnected");
+        updateDriveFolderLink();
+        updateGasConnectionUI(WEB_APP_URL ? (isGasConnected ? "connected" : "disconnected") : "unconfigured");
         document.getElementById("edit-total").value = appData.totalBarang;
         renderMemberTable();
         renderTxTable();
@@ -1103,7 +1388,9 @@
     }
 
     async function requestAppsScript(action, payload = null, options = {}) {
-      const targetUrl = options.customUrl || WEB_APP_URL;
+      if (!WEB_APP_URL) {
+        throw new Error("URL Google Apps Script belum diatur di Panel Admin.");
+      }
       const params = new URLSearchParams({ action });
       if (!payload) params.set("_", String(Date.now()));
       const controller = new AbortController();
@@ -1123,7 +1410,7 @@
               redirect: "follow",
               cache: "no-store"
             };
-        const response = await fetch(`${targetUrl}?${params.toString()}`, fetchOpts);
+        const response = await fetch(`${WEB_APP_URL}?${params.toString()}`, fetchOpts);
         const raw = await response.text();
         let result = null;
         try { result = raw ? JSON.parse(raw) : null; } catch { throw new Error("Respons server bukan JSON."); }
@@ -1138,7 +1425,11 @@
     }
 
     async function syncTransactionsFromSheets(silent = false) {
-      if (gasSyncInFlight) return false;
+      if (!WEB_APP_URL) {
+        updateGasConnectionUI("unconfigured");
+        return false;
+      }
+      if (gasSyncInFlight || activeMutations > 0) return false;
       gasSyncInFlight = true;
       const syncIcon = document.getElementById("sync-icon");
       if (syncIcon) syncIcon.classList.add("fa-spin");
@@ -1160,9 +1451,11 @@
         if (result && typeof result === "object" && result.total_barang !== undefined) {
           const parsedTotal = Number(result.total_barang);
           if (!isNaN(parsedTotal) && parsedTotal >= 0) nextTotal = parsedTotal;
-        } else if (nextTransactions.length > 0) {
-          const lastTxWithTotal = [...nextTransactions].reverse().find(t => t.total_barang > 0);
-          if (lastTxWithTotal) nextTotal = lastTxWithTotal.total_barang;
+        }
+        if (result && result.drive_folder_id && !DRIVE_FOLDER_ID) {
+          DRIVE_FOLDER_ID = String(result.drive_folder_id).trim();
+          localStorage.setItem(DRIVE_FOLDER_KEY, DRIVE_FOLDER_ID);
+          updateDriveFolderLink();
         }
 
         const snapshot = JSON.stringify({ total: nextTotal, tx: nextTransactions });
@@ -1195,13 +1488,15 @@
     function startRealtimeSync() {
       if (autoSyncTimer) clearInterval(autoSyncTimer);
       autoSyncTimer = setInterval(() => {
-        if (document.hidden || saveInFlight || gasSyncInFlight) return;
+        if (document.hidden || activeMutations > 0 || gasSyncInFlight || !WEB_APP_URL) return;
         syncTransactionsFromSheets(true);
-      }, 3500);
+      }, 12000);
     }
 
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) syncTransactionsFromSheets(true);
+      if (!document.hidden && activeMutations === 0 && WEB_APP_URL) {
+        syncTransactionsFromSheets(true);
+      }
     });
 
     // ===== RENDERING UI =====
@@ -1219,12 +1514,33 @@
 
     function renderStats() {
       const tx = appData.transactions;
-      const pinjamCount = tx.filter(t => t.status === "pinjam").length;
-      const menungguCount = tx.filter(t => t.status === "menunggu").length;
-      const returnedCount = tx.filter(t => t.status === "kembali").length;
-      document.getElementById("stat-total").textContent = appData.totalBarang;
-      document.getElementById("stat-pinjam").textContent = pinjamCount + menungguCount;
-      document.getElementById("stat-kembali").textContent = returnedCount;
+      const activeBorrowedUnits = getBorrowedUnits();
+      const lostUnits = getLostUnits();
+      const availableStock = getAvailableStock();
+      const returnedUnits = tx.reduce((sum, t) => {
+        if (t.status === "kembali" && !isLostTransaction(t)) {
+          const qty = Number(t.jumlah);
+          return sum + (Number.isFinite(qty) && qty > 0 ? qty : 1);
+        }
+        return sum;
+      }, 0);
+
+      document.getElementById("stat-total").textContent = availableStock;
+      const baseEl = document.getElementById("stat-total-base");
+      if (baseEl) baseEl.textContent = `/ ${appData.totalBarang}`;
+
+      const lostNote = document.getElementById("stat-hilang-note");
+      if (lostNote) {
+        if (lostUnits > 0) {
+          lostNote.textContent = `${lostUnits} unit hilang`;
+          lostNote.classList.remove("hidden");
+        } else {
+          lostNote.classList.add("hidden");
+        }
+      }
+
+      document.getElementById("stat-pinjam").textContent = activeBorrowedUnits;
+      document.getElementById("stat-kembali").textContent = returnedUnits;
       document.getElementById("stat-anggota").textContent = new Set(tx.map(t => t.nama).filter(Boolean)).size;
     }
 
@@ -1236,7 +1552,7 @@
       let tx = appData.transactions.slice();
 
       if (filterVal !== "all") {
-        const days = parseInt(filterVal);
+        const days = parseInt(filterVal, 10);
         const cutoff = new Date();
         cutoff.setDate(cutoff.getDate() - days);
         const cutStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, "0")}-${String(cutoff.getDate()).padStart(2, "0")}`;
@@ -1285,9 +1601,9 @@
     }
 
     function punctualityLabel(t) {
-      if (!t || (t.status !== "kembali" && t.status !== "menunggu")) return "Belum dikembalikan";
+      if (!t || t.status === "pinjam") return "Belum dikembalikan";
       const s = String(t.sanksi || "").trim().toLowerCase();
-      if (s.includes("kurang 3") || s.includes("hilang") || s.includes("tidak dikembalikan")) return "Hilang / Tidak Kembali";
+      if (t.status === "hilang" || s.includes("kurang 3") || s.includes("hilang") || s.includes("tidak dikembalikan")) return "Hilang / Tidak Kembali";
       if (s.includes("kurang 1") || s.includes("terlambat") || s.includes("rusak")) return "Terlambat / Rusak";
       if (s.includes("tepat waktu") || s === "tepat") return "Tepat Waktu";
       return "Selesai";
@@ -1295,6 +1611,9 @@
 
     function getStatusBadge(t, size = "xs") {
       const pad = size === "xs" ? "px-2.5 py-1 text-[11px]" : "px-2 py-0.5 text-[11px]";
+      if (t.status === "hilang" || isLostTransaction(t)) {
+        return `<span class="bg-rose-100 text-rose-700 ${pad} rounded-full font-bold inline-flex items-center gap-1"><i class="fas fa-circle-xmark text-[10px]"></i>Hilang</span>`;
+      }
       if (t.status === "menunggu") {
         return `<span class="bg-blue-100 text-blue-700 ${pad} rounded-full font-bold inline-flex items-center gap-1"><i class="fas fa-hourglass-half text-[10px]"></i>Menunggu Konfirmasi</span>`;
       }
@@ -1305,16 +1624,28 @@
     }
 
     function renderHistory() {
+      const q = (document.getElementById("history-search")?.value || "").trim().toLowerCase();
       const all = appData.transactions.slice().sort((a, b) => (b.tglAmbil + b.jamAmbil).localeCompare(a.tglAmbil + a.jamAmbil));
-      const tx = historyFilter === "all" ? all : all.filter(t => t.status === historyFilter);
+      let tx = historyFilter === "all" ? all : all.filter(t => t.status === historyFilter);
+      if (q) {
+        tx = tx.filter(t =>
+          t.nama.toLowerCase().includes(q) ||
+          t.barang.toLowerCase().includes(q) ||
+          t.id.toLowerCase().includes(q)
+        );
+      }
       const shown = historyExpanded ? tx : tx.slice(0, 8);
 
       const empty = document.getElementById("history-empty");
+      const emptyText = document.getElementById("history-empty-text");
       const mobileList = document.getElementById("history-mobile-list");
       const tbody = document.getElementById("history-tbody");
       const more = document.getElementById("history-more");
 
       empty.classList.toggle("hidden", tx.length > 0);
+      if (emptyText) {
+        emptyText.textContent = q ? `Tidak ditemukan transaksi untuk "${q}".` : "Belum ada riwayat transaksi.";
+      }
       more.classList.toggle("hidden", tx.length <= 8);
       more.textContent = historyExpanded ? "Tampilkan Ringkas" : `Lihat Semua (${tx.length})`;
 
@@ -1351,7 +1682,7 @@
       }).join("");
 
       tbody.innerHTML = shown.map(t => {
-        const hasReturn = t.status === "kembali" || t.status === "menunggu";
+        const hasReturn = t.status !== "pinjam";
         const returnInfo = hasReturn
           ? `${esc(t.tglKembali || "-")} ${esc(t.jamKembali || "")}<br><span class="text-gray-500 text-xs">${esc(punctualityLabel(t))}</span>`
           : '<span class="text-gray-400">Belum kembali</span>';
@@ -1422,7 +1753,7 @@
         const txs = appData.transactions.filter(t => t.nama === name);
         const totalPinjam = txs.length;
         const totalKembali = txs.filter(t => t.status === "kembali").length;
-        const sedangDipinjam = totalPinjam - totalKembali;
+        const sedangDipinjam = txs.filter(t => t.status === "pinjam" || t.status === "menunggu").length;
         const b = calculateMemberStars(name);
 
         return `<tr class="border-b hover:bg-gray-50">
@@ -1440,9 +1771,17 @@
     }
 
     function getFilteredTx() {
+      const q = (document.getElementById("tx-search")?.value || "").trim().toLowerCase();
       const mode = document.getElementById("tx-filter-mode").value;
       const dateVal = document.getElementById("tx-filter-date").value;
       let tx = appData.transactions.slice().sort((a, b) => (b.tglAmbil + b.jamAmbil).localeCompare(a.tglAmbil + a.jamAmbil));
+      if (q) {
+        tx = tx.filter(t =>
+          t.nama.toLowerCase().includes(q) ||
+          t.barang.toLowerCase().includes(q) ||
+          t.id.toLowerCase().includes(q)
+        );
+      }
       if (dateVal) {
         tx = tx.filter(t => {
           if (mode === "hari") return t.tglAmbil === dateVal;
@@ -1465,7 +1804,7 @@
       }
       emptyEl.classList.add("hidden");
       tbody.innerHTML = filteredTx.map(t => {
-        const hasReturn = t.status === "kembali" || t.status === "menunggu";
+        const hasReturn = t.status !== "pinjam";
         let verifBtn = '<span class="text-xs text-gray-400">Belum Kembali</span>';
         if (hasReturn && t.id) {
           verifBtn = t.verified
@@ -1510,17 +1849,27 @@
 
       button.disabled = true;
       button.textContent = "...";
+      activeMutations++;
+
+      verifiedOverrides[id] = nextVerified;
+      saveVerifiedOverrides();
+
+      tx.verified = nextVerified;
+      tx.status = isLostTransaction(tx) ? "hilang" : (nextVerified ? "kembali" : "menunggu");
+      if (!tx.tglKembali) tx.tglKembali = localDate();
+      if (!tx.jamKembali) tx.jamKembali = localTime();
 
       try {
         const res = await requestAppsScript("verifyTransaction", {
           id_transaksi: id,
-          status: nextVerified ? "Dikembalikan" : "Menunggu Konfirmasi",
+          tanggal_kembali: tx.tglKembali,
+          waktu_kembali: tx.jamKembali,
+          ketepatan_waktu: tx.sanksi || "Tepat Waktu",
+          status: nextVerified ? (isLostTransaction(tx) ? "Hilang" : "Dikembalikan") : "Menunggu Konfirmasi",
+          status_pengembalian: nextVerified ? (isLostTransaction(tx) ? "Hilang" : "Dikembalikan") : "Menunggu Konfirmasi",
           status_verifikasi: nextVerified ? "Diverifikasi" : "Belum",
           verified: nextVerified
         });
-
-        tx.verified = nextVerified;
-        tx.status = nextVerified ? "kembali" : "menunggu";
 
         if (tx.nama) {
           let updatedStars;
@@ -1542,10 +1891,12 @@
         saveLocalCache();
         renderAll();
         toast(nextVerified ? "Pengembalian berhasil diverifikasi!" : "Status diubah menjadi Belum Diverifikasi", nextVerified ? "success" : "warning");
-        await syncTransactionsFromSheets(true);
       } catch (err) {
-        toast(`Gagal memperbarui verifikasi: ${briefApiError(err)}`, "error");
-        renderTxTable();
+        toast(`Tersimpan lokal (${briefApiError(err)})`, "warning");
+        saveLocalCache();
+        renderAll();
+      } finally {
+        activeMutations = Math.max(0, activeMutations - 1);
       }
     }
 
@@ -1557,7 +1908,7 @@
 
       const nama = document.getElementById("fp-nama").value.trim();
       const barang = document.getElementById("fp-barang").value.trim();
-      const jumlah = parseInt(document.getElementById("fp-jumlah").value);
+      const jumlah = parseInt(document.getElementById("fp-jumlah").value, 10);
       const tgl = normalizeDate(document.getElementById("fp-tgl").value);
       const jam = normalizeTime(document.getElementById("fp-jam").value);
       const est = normalizeDate(document.getElementById("fp-est").value);
@@ -1567,16 +1918,28 @@
         return;
       }
 
+      if (est < tgl) {
+        toast("Estimasi tanggal kembali tidak boleh lebih awal dari tanggal pinjam!", "error");
+        return;
+      }
+
+      const stokTersedia = getAvailableStock();
+      if (jumlah > stokTersedia) {
+        toast(`Stok tidak mencukupi! Sisa barang tersedia: ${stokTersedia} unit.`, "error");
+        return;
+      }
+
       submitBtn.disabled = true;
       submitBtn.textContent = "Menyimpan...";
-      saveInFlight = true;
+      activeMutations++;
 
       try {
-        const fotoAmbil = await readPhoto("fp-foto");
+        const fotoAmbil = await getPreparedPhoto("fp-foto");
         if (fotoAmbil === null) return;
 
         const currentStar = appData.anggota[nama]?.bintang ?? 3;
         const transactionId = uid();
+        const sisaSetelahPinjam = Math.max(0, stokTersedia - jumlah);
 
         const payload = {
           id_transaksi: transactionId,
@@ -1584,6 +1947,7 @@
           nama_barang: barang,
           jumlah,
           total_barang: appData.totalBarang,
+          sisa_barang: sisaSetelahPinjam,
           tgl_pinjam: tgl,
           waktu_pinjam: jam,
           estimasi_tgl_kembali: est,
@@ -1612,12 +1976,11 @@
         saveLocalCache();
         renderAll();
         closeModal("modal-pinjam");
-        toast("Peminjaman berhasil dicatat!");
-        await syncTransactionsFromSheets(true);
+        toast(`Peminjaman dicatat! Sisa stok: ${getAvailableStock()} unit.`);
       } catch (err) {
         toast(`Gagal menyimpan: ${briefApiError(err)}`, "error");
       } finally {
-        saveInFlight = false;
+        activeMutations = Math.max(0, activeMutations - 1);
         submitBtn.disabled = false;
         submitBtn.textContent = "Simpan";
       }
@@ -1647,6 +2010,19 @@
       });
     }
 
+    document.getElementById("fk-select").addEventListener("change", function() {
+      const tx = appData.transactions.find(t => t.id === this.value);
+      const tglInput = document.getElementById("kembali_tgl");
+      if (tx && tx.tglAmbil) {
+        tglInput.min = tx.tglAmbil;
+        if (tglInput.value && tglInput.value < tx.tglAmbil) {
+          tglInput.value = tx.tglAmbil;
+        }
+      } else {
+        tglInput.removeAttribute("min");
+      }
+    });
+
     document.getElementById("form-kembali").addEventListener("submit", async function(e) {
       e.preventDefault();
       const submitBtn = document.getElementById("fk-submit");
@@ -1662,33 +2038,44 @@
         return;
       }
 
+      const target = appData.transactions.find(t => t.id === txId);
+      if (target && target.tglAmbil && tgl < target.tglAmbil) {
+        toast(`Tanggal kembali tidak boleh lebih awal dari tanggal pinjam (${target.tglAmbil})!`, "error");
+        return;
+      }
+
       submitBtn.disabled = true;
       submitBtn.textContent = "Memproses...";
-      saveInFlight = true;
+      activeMutations++;
 
       try {
-        const fotoKembali = await readPhoto("fk-foto");
+        const fotoKembali = await getPreparedPhoto("fk-foto");
         if (fotoKembali === null) return;
+
+        verifiedOverrides[txId] = false;
+        saveVerifiedOverrides();
+
+        const isLost = sanksi.toLowerCase().includes("hilang") || sanksi.toLowerCase().includes("tidak dikembalikan");
+        const nextStatusLabel = isLost ? "Hilang" : "Menunggu Konfirmasi";
 
         const res = await requestAppsScript("updateTransaction", {
           id_transaksi: txId,
           tanggal_kembali: tgl,
           waktu_kembali: jam,
           ketepatan_waktu: sanksi,
-          status_pengembalian: "Menunggu Konfirmasi",
-          status: "Menunggu Konfirmasi",
+          status_pengembalian: nextStatusLabel,
+          status: nextStatusLabel,
           status_verifikasi: "Belum",
           verified: false,
           folder_id: DRIVE_FOLDER_ID,
           foto_pengembalian: fotoKembali || null
         }, { timeout: 22000 });
 
-        const target = appData.transactions.find(t => t.id === txId);
         if (target) {
           target.tglKembali = tgl;
           target.jamKembali = jam;
           target.sanksi = sanksi;
-          target.status = "menunggu";
+          target.status = isLost ? "hilang" : "menunggu";
           target.verified = false;
           if (res?.photoUrl || fotoKembali?.base64) {
             target.fotoKembali = String(res?.photoUrl || fotoKembali?.base64 || "");
@@ -1699,13 +2086,12 @@
         saveLocalCache();
         renderAll();
         closeModal("modal-kembali");
-        toast("Pengembalian dikirim! Status: Menunggu Konfirmasi Admin.");
-        await syncTransactionsFromSheets(true);
+        toast(isLost ? "Status barang dicatat sebagai Hilang." : "Pengembalian dikirim! Menunggu verifikasi admin.");
         populateKembali();
       } catch (err) {
         toast(`Gagal memproses: ${briefApiError(err)}`, "error");
       } finally {
-        saveInFlight = false;
+        activeMutations = Math.max(0, activeMutations - 1);
         submitBtn.disabled = false;
         submitBtn.textContent = "Konfirmasi";
       }
@@ -1724,6 +2110,13 @@
       if (!/^\d{4}$/.test(pin)) {
         errEl.textContent = "PIN harus terdiri dari 4 angka!";
         errEl.classList.remove("hidden");
+        return;
+      }
+
+      if (!WEB_APP_URL) {
+        isAdmin = true;
+        toast("Masuk Panel Admin (Silakan atur URL Google Apps Script)", "warning");
+        showTab("admin");
         return;
       }
 
@@ -1761,21 +2154,23 @@
     async function saveTotalBarang() {
       const input = document.getElementById("edit-total");
       const btn = document.getElementById("btn-save-total");
-      const v = parseInt(input.value);
+      const v = parseInt(input.value, 10);
       if (isNaN(v) || v < 0) { toast("Angka tidak valid", "error"); return; }
 
       btn.disabled = true;
       btn.textContent = "...";
+      activeMutations++;
       try {
         await requestAppsScript("updateTotalBarang", { total_barang: v });
         appData.totalBarang = v;
         lastDataSnapshot = "";
         saveLocalCache();
         renderAll();
-        toast("Stok total diperbarui!");
+        toast("Stok awal diperbarui!");
       } catch (err) {
         toast(`Gagal update: ${briefApiError(err)}`, "error");
       } finally {
+        activeMutations = Math.max(0, activeMutations - 1);
         btn.disabled = false;
         btn.textContent = "Simpan";
       }
@@ -1784,32 +2179,42 @@
     async function hapusTransaksi(id, button) {
       button.disabled = true;
       button.textContent = "...";
+      activeMutations++;
       try {
-        await requestAppsScript("deleteTransaction", { id_transaksi: id }, { customUrl: DELETE_WEB_APP_URL || WEB_APP_URL });
+        await requestAppsScript("deleteTransaction", { id_transaksi: id });
+        delete verifiedOverrides[id];
+        saveVerifiedOverrides();
         appData.transactions = appData.transactions.filter(t => t.id !== id);
         lastDataSnapshot = "";
         saveLocalCache();
         renderAll();
         populateKembali();
         toast("Transaksi dihapus!");
-        await syncTransactionsFromSheets(true);
       } catch (err) {
         toast(`Gagal menghapus: ${briefApiError(err)}`, "error");
         button.disabled = false;
         button.textContent = "Hapus";
+      } finally {
+        activeMutations = Math.max(0, activeMutations - 1);
       }
     }
 
     async function resetData() {
+      activeMutations++;
       try {
         await requestAppsScript("resetData", {});
-        appData = defaultData();
+        verifiedOverrides = {};
+        saveVerifiedOverrides();
+        appData.transactions = [];
+        appData.anggota = {};
         lastDataSnapshot = "";
         saveLocalCache();
         renderAll();
-        toast("Semua data telah direset", "warning");
+        toast("Semua data transaksi telah direset", "warning");
       } catch (err) {
         toast(`Gagal reset: ${briefApiError(err)}`, "error");
+      } finally {
+        activeMutations = Math.max(0, activeMutations - 1);
       }
     }
 
@@ -1824,12 +2229,15 @@
       e.preventDefault();
       const oldName = document.getElementById("em-old").value;
       const newName = document.getElementById("em-nama").value.trim();
-      const bintang = Math.max(0, Math.min(3, parseInt(document.getElementById("em-bintang").value) || 0));
+      const bintang = Math.max(0, Math.min(3, parseInt(document.getElementById("em-bintang").value, 10) || 0));
 
       if (!newName) return;
+      activeMutations++;
       try {
         await requestAppsScript("editMember", { old_name: oldName, new_name: newName, bintang });
-      } catch {}
+      } catch {} finally {
+        activeMutations = Math.max(0, activeMutations - 1);
+      }
 
       if (newName !== oldName) {
         appData.anggota[newName] = { ...(appData.anggota[oldName] || {}), bintang };
@@ -1849,9 +2257,12 @@
 
     function deleteMember(name) {
       confirmAction(`Hapus anggota "${name}" beserta semua riwayatnya?`, async () => {
+        activeMutations++;
         try {
           await requestAppsScript("deleteMember", { nama: name });
-        } catch {}
+        } catch {} finally {
+          activeMutations = Math.max(0, activeMutations - 1);
+        }
         delete appData.anggota[name];
         appData.transactions = appData.transactions.filter(t => t.nama !== name);
         lastDataSnapshot = "";
@@ -1873,7 +2284,7 @@
       };
       const rows = [headers.map(csvQ).join(",")];
       tx.forEach(t => {
-        const statusLabel = t.status === "kembali" ? "Dikembalikan" : (t.status === "menunggu" ? "Menunggu Konfirmasi" : "Dipinjam");
+        const statusLabel = t.status === "hilang" ? "Hilang" : (t.status === "kembali" ? "Dikembalikan" : (t.status === "menunggu" ? "Menunggu Konfirmasi" : "Dipinjam"));
         rows.push([
           t.id, t.nama, t.barang, t.jumlah, t.tglAmbil, t.jamAmbil,
           t.tglKembali, t.jamKembali, statusLabel, t.verified ? "Diverifikasi" : "Belum Diverifikasi"
@@ -1891,13 +2302,22 @@
       toast("File CSV diunduh");
     }
 
-    // ===== INIT =====
+    // ===== INSTANT BOOTSTRAP =====
+    loadLocalCache();
+    renderAll();
+
     document.addEventListener("DOMContentLoaded", () => {
-      loadLocalCache();
       document.getElementById("gas-url-input").value = WEB_APP_URL;
       document.getElementById("drive-folder-input").value = DRIVE_FOLDER_ID;
-      showTab("dashboard");
-      startRealtimeSync();
+      updateDriveFolderLink();
+      renderAll();
+
+      if (WEB_APP_URL) {
+        syncTransactionsFromSheets(true);
+        startRealtimeSync();
+      } else {
+        updateGasConnectionUI("unconfigured");
+      }
     });
   </script>
 </body>
