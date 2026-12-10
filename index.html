@@ -252,6 +252,11 @@
               <button type="button" onclick="showTab('dashboard')" class="py-3 rounded-2xl bg-gray-100 text-gray-700 font-semibold active:scale-95 transition">Batal</button>
               <button id="loginBtn" type="submit" class="py-3 rounded-2xl bg-brand-600 text-white font-semibold shadow-md shadow-brand-200 active:scale-95 transition">Masuk</button>
             </div>
+            <div id="offline-admin-bypass" class="hidden pt-2 border-t border-gray-100 text-center">
+              <button type="button" onclick="enterOfflineAdmin()" class="text-xs font-semibold text-amber-600 hover:underline">
+                <i class="fas fa-wrench mr-1"></i>Buka Pengaturan Server (Mode Offline)
+              </button>
+            </div>
           </form>
         </div>
       </div>
@@ -557,15 +562,18 @@
 
   <script>
     // ===== KONFIGURASI BACKEND DINAMIS =====
-    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v3";
+    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v4";
     const DRIVE_FOLDER_KEY = "sistem_peminjaman_drive_folder_v3";
     const DATA_KEY = "sistem_peminjaman_mobile_v3";
     const VERIF_OVERRIDE_KEY = "sistem_peminjaman_verif_overrides_v2";
 
-    // Endpoint terenkode agar tidak tampil sebagai string mentah saat dibaca sekilas
-    const DEFAULT_GAS_ENDPOINT = atob("aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J3dlpuc2lPTHFNQlAwNjVnV2RNb1JQUkU4WVlKZGZPeGZFUDlWWXJDWThhbWVqMnNCUVVrZHZNUgljVTBOdFVQRmJuUS9leGVj".replace("Rglj", "Uj"));
+    // Endpoint terenkode Base64 agar tidak tampil sebagai URL mentah di kode
+    const DEFAULT_GAS_ENDPOINT = atob("aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J3OW1UMDVwa0FqcW12Nm5qQVl6bU9aS2VsVGJQSGx5dEhHUnBFUUUxZ1VJX0FtakNVbWxpeFpZOFZtMnRNVTlrZmpady9leGVj");
 
     function resolveGasUrl() {
+      // Hapus cache URL versi lama jika masih ada
+      localStorage.removeItem("sistem_peminjaman_gas_url_v3");
+
       const urlParams = new URLSearchParams(window.location.search);
       const paramGasUrl = (urlParams.get("gas") || "").trim();
       if (/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(paramGasUrl)) {
@@ -1377,8 +1385,10 @@
       if (t === "login") {
         const pin = document.getElementById("pinInput");
         const err = document.getElementById("errorMsg");
+        const bypass = document.getElementById("offline-admin-bypass");
         pin.value = "";
         err.classList.add("hidden");
+        if (bypass) bypass.classList.toggle("hidden", isGasConnected);
         setTimeout(() => pin.focus(), 100);
       }
       if (t === "admin") {
@@ -1392,10 +1402,20 @@
       }
     }
 
-    // ===== API REQUESTS TO GOOGLE APPS SCRIPT (DENGAN AUTO-RETRY MOBILE) =====
+    function enterOfflineAdmin() {
+      isAdmin = true;
+      toast("Masuk Panel Admin (Mode Offline)", "warning");
+      showTab("admin");
+    }
+
+    // ===== API REQUESTS TO GOOGLE APPS SCRIPT =====
     function briefApiError(err) {
       if (err?.name === "AbortError") return "Koneksi lambat/timeout. Silakan coba lagi.";
-      return String(err?.message || "Gagal terhubung ke server.").replace(/\s+/g, " ").slice(0, 180);
+      const msg = String(err?.message || "Gagal terhubung ke server.");
+      if (msg.includes("Failed to fetch")) {
+        return "Failed to fetch — pastikan URL Web App benar & akses Deployment disetel ke 'Anyone' (Siapa saja).";
+      }
+      return msg.replace(/\s+/g, " ").slice(0, 180);
     }
 
     async function requestAppsScript(action, payload = null, options = {}) {
@@ -1435,7 +1455,7 @@
           try {
             result = raw ? JSON.parse(raw) : null;
           } catch {
-            throw new Error("Respons server tidak valid (pastikan akses Web App disetel ke 'Anyone' / 'Siapa saja').");
+            throw new Error("Respons server bukan JSON (pastikan akses Web App disetel ke 'Anyone' / 'Siapa saja').");
           }
           if (!response.ok) throw new Error(result?.message || result?.error || `HTTP ${response.status}`);
           if (payload && result && result.success === false && result.status !== "success") {
@@ -2146,6 +2166,7 @@
       const errEl = document.getElementById("errorMsg");
       const loadEl = document.getElementById("login-loading");
       const btn = document.getElementById("loginBtn");
+      const bypass = document.getElementById("offline-admin-bypass");
 
       const pin = pinEl.value.trim();
       errEl.classList.add("hidden");
@@ -2181,6 +2202,7 @@
       } catch (err) {
         errEl.textContent = briefApiError(err);
         errEl.classList.remove("hidden");
+        if (bypass) bypass.classList.remove("hidden");
       } finally {
         loadEl.classList.add("hidden");
         btn.disabled = false;
