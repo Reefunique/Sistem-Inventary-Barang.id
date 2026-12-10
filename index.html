@@ -43,10 +43,12 @@
     }
     @keyframes slideInUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
     @keyframes slideInDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes slideInLeft { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
     @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
     .toast-in { animation: slideInDown 0.25s ease-out; }
     .toast-out { animation: fadeOut 0.25s ease-in forwards; }
     .sheet-in { animation: slideInUp 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+    .drawer-in { animation: slideInLeft 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
     .modal-backdrop { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px); }
     input[type=number]::-webkit-inner-spin-button,
     input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -61,6 +63,64 @@
 
   <!-- TOAST NOTIFICATION -->
   <div id="toast-container" class="fixed top-4 left-4 right-4 sm:left-auto sm:right-4 z-[9999] flex flex-col items-center sm:items-end gap-2 pointer-events-none" aria-live="polite"></div>
+
+  <!-- SIDEBAR DRAWER (MENU GARIS 3) -->
+  <div id="side-menu-drawer" class="fixed inset-0 z-[9996] hidden modal-backdrop" role="dialog" aria-modal="true" aria-label="Menu Navigasi">
+    <div class="bg-white w-[85%] max-w-xs h-full shadow-2xl flex flex-col justify-between p-5 drawer-in overflow-y-auto">
+      <div class="space-y-5">
+        <div class="flex items-center justify-between pb-3.5 border-b border-gray-100">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="./logo.png" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
+              <i class="fas fa-boxes-stacked text-base hidden"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="font-bold text-sm text-gray-800 truncate">Menu Inventaris</p>
+              <p class="text-[11px] text-gray-400 truncate">Navigasi &amp; Penyimpanan</p>
+            </div>
+          </div>
+          <button type="button" onclick="closeSideMenu()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center active:scale-95 transition" aria-label="Tutup Menu">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+
+        <!-- Menu Items -->
+        <div class="space-y-1.5">
+          <button type="button" id="drawer-nav-dashboard" onclick="closeSideMenu(); showTab('dashboard')" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-brand-50 text-brand-700 font-bold text-sm transition text-left">
+            <i class="fas fa-house w-5 text-center"></i>
+            <span>Beranda</span>
+          </button>
+          <button type="button" id="drawer-nav-history" onclick="closeSideMenu(); showTab('history')" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-gray-700 hover:bg-gray-50 font-semibold text-sm transition text-left">
+            <i class="fas fa-clock-rotate-left w-5 text-center text-brand-500"></i>
+            <span>Riwayat Transaksi</span>
+          </button>
+        </div>
+
+        <!-- Card Bersihkan Cache Lokal Browser di Menu Garis 3 -->
+        <div class="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4 space-y-3">
+          <div class="flex items-start gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fas fa-broom"></i>
+            </div>
+            <div class="min-w-0">
+              <h4 class="text-xs font-bold text-gray-800 leading-snug">Bersihkan Cache Lokal Browser</h4>
+              <p class="text-[11px] text-gray-600 mt-1 leading-relaxed">Hapus cache lokal di browser ini. Data di Database &amp; Server tetap aman.</p>
+            </div>
+          </div>
+          <div class="bg-white/90 border border-amber-200/60 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+            <span class="text-gray-500">Estimasi ukuran cache lokal:</span>
+            <strong class="cache-size-display text-brand-700 font-bold">0 KB</strong>
+          </div>
+          <button type="button" onclick="confirmClearLocalCache()" class="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5">
+            <i class="fas fa-trash-arrow-up"></i>
+            <span>Bersihkan Cache</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-gray-400 text-center pt-4 border-t border-gray-100">Sistem Peminjaman &amp; Pengembalian</p>
+    </div>
+  </div>
 
   <!-- CONFIRMATION MODAL -->
   <div id="confirm-modal" class="fixed inset-0 z-[9998] hidden items-center justify-center modal-backdrop p-4">
@@ -93,16 +153,24 @@
   <!-- HEADER -->
   <header class="sticky top-0 z-40 bg-brand-600 shadow-md">
     <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
-      <button type="button" onclick="showTab('dashboard')" class="flex items-center gap-3 text-white text-left min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 overflow-hidden">
-          <img src="./logo.png" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
-          <i class="fas fa-boxes-stacked text-lg hidden"></i>
-        </div>
-        <div class="flex flex-col min-w-0">
-          <span class="font-bold text-base sm:text-lg leading-tight truncate">Sistem Inventaris</span>
-          <span class="text-brand-100 text-xs leading-tight truncate">Peminjaman &amp; Pengembalian</span>
-        </div>
-      </button>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Tombol Garis 3 (Hamburger Menu) -->
+        <button type="button" onclick="openSideMenu()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 active:scale-90 transition" aria-label="Buka Menu">
+          <i class="fas fa-bars text-base"></i>
+        </button>
+
+        <button type="button" onclick="showTab('dashboard')" class="flex items-center gap-2.5 text-white text-left min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+            <img src="./logo.png" alt="Logo" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
+            <i class="fas fa-boxes-stacked text-lg hidden"></i>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-bold text-base sm:text-lg leading-tight truncate">Sistem Inventaris</span>
+            <span class="text-brand-100 text-xs leading-tight truncate">Peminjaman &amp; Pengembalian</span>
+          </div>
+        </button>
+      </div>
+
       <div class="flex items-center gap-2 shrink-0">
         <button id="btn-install-pwa" type="button" class="hidden items-center gap-1.5 rounded-full bg-white text-brand-700 px-3 py-1.5 text-xs font-bold shadow-sm active:scale-95 transition">
           <i class="fas fa-download text-[11px]"></i>
@@ -122,7 +190,7 @@
   <!-- MAIN CONTAINER -->
   <main class="max-w-5xl mx-auto px-4 pt-4 pb-6">
 
-    <!-- ==================== TAB: DASHBOARD ==================== -->
+    <!-- ==================== TAB: DASHBOARD (BERANDA) ==================== -->
     <section id="tab-dashboard" class="space-y-4">
       <div id="sync-status" class="hidden rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-800" role="status">
         <div class="flex items-center justify-between gap-2">
@@ -187,13 +255,20 @@
           <canvas id="activityChart"></canvas>
         </div>
       </div>
+    </section>
 
-      <!-- History Section -->
+    <!-- ==================== TAB: RIWAYAT TRANSAKSI (DARI MENU GARIS 3) ==================== -->
+    <section id="tab-history" class="hidden space-y-4">
       <div class="bg-white rounded-2xl shadow-sm p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <div>
-            <h2 class="text-base sm:text-lg font-bold text-gray-800"><i class="fas fa-clock-rotate-left text-brand-500 mr-1.5"></i>Riwayat Transaksi</h2>
-            <p class="text-xs text-gray-500 mt-0.5">Transaksi terbaru tampil paling atas.</p>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="showTab('dashboard')" class="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center shrink-0 active:scale-95 transition" aria-label="Kembali ke Beranda">
+              <i class="fas fa-arrow-left text-xs"></i>
+            </button>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-gray-800"><i class="fas fa-clock-rotate-left text-brand-500 mr-1.5"></i>Riwayat Transaksi</h2>
+              <p class="text-xs text-gray-500 mt-0.5">Transaksi terbaru tampil paling atas.</p>
+            </div>
           </div>
           <div class="relative w-full sm:w-64">
             <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
@@ -345,6 +420,22 @@
           </div>
           <button type="button" onclick="confirmAction('Reset semua data transaksi di Spreadsheet? Ketik RESET di bawah untuk melanjutkan.', resetData, 'RESET')" class="py-3 px-4 bg-rose-500 text-white rounded-2xl text-xs sm:text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-1.5 shrink-0">
             <i class="fas fa-trash-can"></i><span>Reset Data</span>
+          </button>
+        </div>
+
+        <!-- Bersihkan Cache Lokal Browser di Panel Admin -->
+        <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <h4 class="text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
+              <i class="fas fa-broom text-amber-600"></i>
+              <span>Bersihkan Cache Lokal Browser</span>
+            </h4>
+            <p class="text-xs text-gray-600">Hapus cache lokal di browser ini. Data di Database &amp; Server tetap aman.</p>
+            <p class="text-xs text-gray-500 pt-0.5">Estimasi ukuran cache lokal: <strong class="cache-size-display text-brand-700 font-bold">0 KB</strong></p>
+          </div>
+          <button type="button" onclick="confirmClearLocalCache()" class="py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs sm:text-sm font-semibold shrink-0 shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5">
+            <i class="fas fa-trash-arrow-up"></i>
+            <span>Bersihkan Cache</span>
           </button>
         </div>
       </div>
@@ -634,6 +725,116 @@
     let lockoutTimerInterval = null;
     let loginInFlight = false;
 
+    // ===== MENU GARIS 3 & CACHE MANAGEMENT =====
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return "0 KB";
+      if (bytes < 1024) return `${bytes} B`;
+      const kb = bytes / 1024;
+      if (kb < 1024) return `${kb.toFixed(2)} KB`;
+      return `${(kb / 1024).toFixed(2)} MB`;
+    }
+
+    async function updateCacheSizeDisplay() {
+      let totalBytes = 0;
+
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || "";
+          const v = localStorage.getItem(k) || "";
+          totalBytes += new Blob([k + v]).size;
+        }
+      } catch {}
+
+      try {
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i) || "";
+          const v = sessionStorage.getItem(k) || "";
+          totalBytes += new Blob([k + v]).size;
+        }
+      } catch {}
+
+      try {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          for (const key of keys) {
+            const cache = await caches.open(key);
+            const requests = await cache.keys();
+            for (const req of requests) {
+              const res = await cache.match(req);
+              if (res) {
+                const buf = await res.clone().arrayBuffer();
+                totalBytes += buf.byteLength;
+              }
+            }
+          }
+        }
+      } catch {}
+
+      const label = formatBytes(totalBytes);
+      document.querySelectorAll(".cache-size-display").forEach(el => {
+        el.textContent = label;
+      });
+    }
+
+    function openSideMenu() {
+      updateCacheSizeDisplay();
+      const drawer = document.getElementById("side-menu-drawer");
+      if (drawer) {
+        drawer.classList.remove("hidden");
+        drawer.classList.add("flex");
+      }
+    }
+
+    function closeSideMenu() {
+      const drawer = document.getElementById("side-menu-drawer");
+      if (drawer) {
+        drawer.classList.add("hidden");
+        drawer.classList.remove("flex");
+      }
+    }
+
+    document.getElementById("side-menu-drawer")?.addEventListener("click", e => {
+      if (e.target === e.currentTarget) closeSideMenu();
+    });
+
+    function confirmClearLocalCache() {
+      closeSideMenu();
+      confirmAction("Bersihkan cache lokal di browser ini? Data di Database & Server tetap aman.", clearLocalCacheNow);
+    }
+
+    async function clearLocalCacheNow() {
+      const savedGasUrl = localStorage.getItem(GAS_URL_KEY) || WEB_APP_URL;
+      const savedDriveId = localStorage.getItem(DRIVE_FOLDER_KEY) || DRIVE_FOLDER_ID;
+      const savedGuard = localStorage.getItem(LOGIN_GUARD_KEY);
+
+      try { localStorage.clear(); } catch {}
+      try { sessionStorage.clear(); } catch {}
+
+      // Pertahankan konfigurasi koneksi server & folder drive agar aplikasi tetap terhubung
+      if (savedGasUrl) localStorage.setItem(GAS_URL_KEY, savedGasUrl);
+      if (savedDriveId) localStorage.setItem(DRIVE_FOLDER_KEY, savedDriveId);
+      if (savedGuard) localStorage.setItem(LOGIN_GUARD_KEY, savedGuard);
+
+      try {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch {}
+
+      verifiedOverrides = {};
+      lastDataSnapshot = "";
+      appData = { totalBarang: appData.totalBarang || 50, transactions: [], anggota: {} };
+      renderAll();
+      await updateCacheSizeDisplay();
+      toast("Cache lokal browser berhasil dibersihkan!");
+
+      if (WEB_APP_URL) {
+        await syncTransactionsFromSheets(false);
+        await updateCacheSizeDisplay();
+      }
+    }
+
     function loadVerifiedOverrides() {
       try {
         const raw = localStorage.getItem(VERIF_OVERRIDE_KEY);
@@ -646,6 +847,7 @@
     function saveVerifiedOverrides() {
       try {
         localStorage.setItem(VERIF_OVERRIDE_KEY, JSON.stringify(verifiedOverrides));
+        updateCacheSizeDisplay();
       } catch {}
     }
 
@@ -717,6 +919,7 @@
       localStorage.setItem(DRIVE_FOLDER_KEY, DRIVE_FOLDER_ID);
       input.value = DRIVE_FOLDER_ID;
       updateDriveFolderLink();
+      updateCacheSizeDisplay();
       toast("Folder Google Drive foto berhasil disimpan!");
     }
 
@@ -866,7 +1069,10 @@
 
     // ===== LOCAL CACHE =====
     function saveLocalCache() {
-      try { localStorage.setItem(DATA_KEY, JSON.stringify(appData)); } catch {}
+      try {
+        localStorage.setItem(DATA_KEY, JSON.stringify(appData));
+        updateCacheSizeDisplay();
+      } catch {}
     }
 
     function loadLocalCache() {
@@ -1103,8 +1309,9 @@
       if (e.key === "Escape") {
         closeImageViewer();
         closeConfirm();
+        closeSideMenu();
         document.querySelectorAll(".modal-backdrop").forEach(m => {
-          if (m.id !== "confirm-modal") closeModal(m.id);
+          if (m.id !== "confirm-modal" && m.id !== "side-menu-drawer") closeModal(m.id);
         });
       }
     });
@@ -1382,28 +1589,46 @@
     }
 
     document.querySelectorAll(".modal-backdrop").forEach(m => {
-      if (m.id !== "confirm-modal") {
+      if (m.id !== "confirm-modal" && m.id !== "side-menu-drawer") {
         m.addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(m.id); });
       }
     });
 
     function showTab(t) {
       if (t === "admin" && !isAdmin) t = "login";
-      ["dashboard", "login", "admin"].forEach(x => {
-        document.getElementById("tab-" + x).classList.toggle("hidden", x !== t);
+      ["dashboard", "history", "login", "admin"].forEach(x => {
+        const el = document.getElementById("tab-" + x);
+        if (el) el.classList.toggle("hidden", x !== t);
       });
 
       const navDash = document.getElementById("nav-dashboard");
       const navAdmin = document.getElementById("nav-admin");
-      if (t === "dashboard") {
+      const drawerDash = document.getElementById("drawer-nav-dashboard");
+      const drawerHistory = document.getElementById("drawer-nav-history");
+
+      if (t === "dashboard" || t === "history") {
         navDash.className = "flex flex-col items-center justify-center gap-0.5 text-brand-600 font-bold text-xs transition";
         navAdmin.className = "flex flex-col items-center justify-center gap-0.5 text-gray-400 font-medium text-xs transition";
-        renderAll();
       } else {
         navDash.className = "flex flex-col items-center justify-center gap-0.5 text-gray-400 font-medium text-xs transition";
         navAdmin.className = "flex flex-col items-center justify-center gap-0.5 text-brand-600 font-bold text-xs transition";
       }
 
+      if (drawerDash && drawerHistory) {
+        drawerDash.className = t === "dashboard"
+          ? "w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-brand-50 text-brand-700 font-bold text-sm transition text-left"
+          : "w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-gray-700 hover:bg-gray-50 font-semibold text-sm transition text-left";
+        drawerHistory.className = t === "history"
+          ? "w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-brand-50 text-brand-700 font-bold text-sm transition text-left"
+          : "w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-gray-700 hover:bg-gray-50 font-semibold text-sm transition text-left";
+      }
+
+      if (t === "dashboard") {
+        renderAll();
+      }
+      if (t === "history") {
+        renderHistory();
+      }
       if (t === "login") {
         const pin = document.getElementById("pinInput");
         const err = document.getElementById("errorMsg");
@@ -1420,6 +1645,7 @@
         updateDriveFolderLink();
         updateGasConnectionUI(WEB_APP_URL ? (isGasConnected ? "connected" : "connecting") : "unconfigured");
         document.getElementById("edit-total").value = appData.totalBarang;
+        updateCacheSizeDisplay();
         renderMemberTable();
         renderTxTable();
       }
@@ -2204,6 +2430,7 @@
     function saveLoginGuard(state) {
       try {
         localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify(state));
+        updateCacheSizeDisplay();
       } catch {}
     }
 
@@ -2321,7 +2548,6 @@
           return;
         }
 
-        // Jika server mengunci (3x gagal)
         if (res && res.locked === true) {
           const waitMs = (Number(res.remainingSeconds) || 300) * 1000;
           saveLoginGuard({ attempts: 3, lockedUntil: Date.now() + waitMs });
@@ -2330,7 +2556,6 @@
           return;
         }
 
-        // Jika PIN salah (< 3x)
         const guard = getLoginGuard();
         const nextAttempts = Number(res?.attempts) || (guard.attempts + 1);
         if (nextAttempts >= 3) {
@@ -2553,7 +2778,9 @@
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js").then(() => {
+          updateCacheSizeDisplay();
+        }).catch(() => {});
       });
     }
 
@@ -2565,6 +2792,7 @@
       document.getElementById("gas-url-input").value = WEB_APP_URL;
       document.getElementById("drive-folder-input").value = DRIVE_FOLDER_ID;
       updateDriveFolderLink();
+      updateCacheSizeDisplay();
       renderAll();
 
       if (WEB_APP_URL) {
