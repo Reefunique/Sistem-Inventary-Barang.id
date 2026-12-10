@@ -245,21 +245,30 @@
       <div class="flex items-center justify-center min-h-[65vh]">
         <div class="bg-white rounded-3xl shadow-xl p-6 sm:p-8 w-full max-w-sm border border-gray-100">
           <div class="text-center mb-6">
-            <div class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3 text-3xl">
+            <div id="login-shield-icon" class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3 text-3xl transition-colors">
               <i class="fas fa-user-shield"></i>
             </div>
             <h2 class="text-xl font-bold text-gray-800">Login Admin</h2>
-            <p class="text-xs text-gray-500 mt-1">Masukkan 4 digit PIN keamanan</p>
+            <p class="text-xs text-gray-500 mt-1">Masukkan 4 digit PIN keamanan (otomatis masuk)</p>
           </div>
           <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
             <div>
-              <input id="pinInput" type="password" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="••••" class="w-full text-center text-3xl font-bold tracking-[0.5em] border-2 border-gray-200 rounded-2xl px-4 py-3.5 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 outline-none transition" required autocomplete="off">
+              <input id="pinInput" type="password" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="••••" class="w-full text-center text-3xl font-bold tracking-[0.5em] border-2 border-gray-200 rounded-2xl px-4 py-3.5 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 outline-none transition disabled:bg-gray-100 disabled:text-gray-400" required autocomplete="off">
             </div>
+
+            <!-- Lockout Countdown Banner -->
+            <div id="login-lockout-box" class="hidden rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-center space-y-1">
+              <p class="text-xs font-bold text-rose-700"><i class="fas fa-lock mr-1"></i>Login Terkunci Sementara</p>
+              <p class="text-[11px] text-rose-600">Anda salah memasukkan PIN sebanyak 3 kali. Silakan tunggu:</p>
+              <p id="login-countdown-timer" class="text-2xl font-mono font-bold text-rose-700 tracking-wider">05:00</p>
+            </div>
+
             <p id="errorMsg" class="text-rose-500 text-xs sm:text-sm text-center font-medium hidden" aria-live="polite"></p>
             <p id="login-loading" class="text-brand-600 text-xs sm:text-sm text-center font-medium hidden"><i class="fas fa-circle-notch fa-spin mr-1"></i>Memverifikasi PIN...</p>
+
             <div class="grid grid-cols-2 gap-3 pt-2">
               <button type="button" onclick="showTab('dashboard')" class="py-3 rounded-2xl bg-gray-100 text-gray-700 font-semibold active:scale-95 transition">Batal</button>
-              <button id="loginBtn" type="submit" class="py-3 rounded-2xl bg-brand-600 text-white font-semibold shadow-md shadow-brand-200 active:scale-95 transition">Masuk</button>
+              <button id="loginBtn" type="submit" class="py-3 rounded-2xl bg-brand-600 text-white font-semibold shadow-md shadow-brand-200 active:scale-95 transition disabled:opacity-50 disabled:pointer-events-none">Masuk</button>
             </div>
             <div id="offline-admin-bypass" class="hidden pt-2 border-t border-gray-100 text-center">
               <button type="button" onclick="enterOfflineAdmin()" class="text-xs font-semibold text-amber-600 hover:underline">
@@ -570,19 +579,25 @@
   </div>
 
   <script>
-    // ===== KONFIGURASI BACKEND DINAMIS =====
-    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v5";
-    const DRIVE_FOLDER_KEY = "sistem_peminjaman_drive_folder_v3";
-    const DATA_KEY = "sistem_peminjaman_mobile_v3";
-    const VERIF_OVERRIDE_KEY = "sistem_peminjaman_verif_overrides_v2";
+    // ===== KONFIGURASI GOOGLE APPS SCRIPT =====
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw9mT05pkAjqmv6njAYzmOZKelTbPHlytHGRpEQE1gUI_AmjCUmlixzY8Vm2tMU9kfjZw/exec';
+    const GAS_URL_KEY = "sistem_peminjaman_gas_url_v6";
+    const DRIVE_FOLDER_KEY = "sistem_peminjaman_drive_folder_v6";
+    const DATA_KEY = "sistem_peminjaman_mobile_v6";
+    const VERIF_OVERRIDE_KEY = "sistem_peminjaman_verif_overrides_v6";
+    const LOGIN_GUARD_KEY = "sistem_peminjaman_login_guard_v6";
+    const CLIENT_ID_KEY = "sistem_peminjaman_client_id_v6";
 
-    // Endpoint baru terenkode Base64 agar tidak tampil sebagai URL mentah di kode sumber
-     const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw9mT05pkAjqmv6njAYzmOZKelTbPHlytHGRpEQE1gUI_AmjCUmlixzY8Vm2tMU9kfjZw/exec';
-    
+    function getClientId() {
+      let cid = localStorage.getItem(CLIENT_ID_KEY);
+      if (!cid) {
+        cid = "dev_" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+        localStorage.setItem(CLIENT_ID_KEY, cid);
+      }
+      return cid;
+    }
+
     function resolveGasUrl() {
-      localStorage.removeItem("sistem_peminjaman_gas_url_v3");
-      localStorage.removeItem("sistem_peminjaman_gas_url_v4");
-
       const urlParams = new URLSearchParams(window.location.search);
       const paramGasUrl = (urlParams.get("gas") || "").trim();
       if (/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(paramGasUrl)) {
@@ -595,15 +610,15 @@
         return stored;
       }
 
-      localStorage.setItem(GAS_URL_KEY, DEFAULT_GAS_ENDPOINT);
-      return DEFAULT_GAS_ENDPOINT;
+      localStorage.setItem(GAS_URL_KEY, GAS_WEB_APP_URL);
+      return GAS_WEB_APP_URL;
     }
 
     let WEB_APP_URL = resolveGasUrl();
     let DRIVE_FOLDER_ID = localStorage.getItem(DRIVE_FOLDER_KEY) || "";
     let isGasConnected = false;
 
-    let appData = defaultData();
+    let appData = { totalBarang: 50, transactions: [], anggota: {} };
     let verifiedOverrides = loadVerifiedOverrides();
     let gasSyncInFlight = false;
     let activeMutations = 0;
@@ -616,10 +631,8 @@
     let historyFilter = "all";
     let historyExpanded = false;
     let autoSyncTimer = null;
-
-    function defaultData() {
-      return { totalBarang: 50, transactions: [], anggota: {} };
-    }
+    let lockoutTimerInterval = null;
+    let loginInFlight = false;
 
     function loadVerifiedOverrides() {
       try {
@@ -1398,7 +1411,8 @@
         pin.value = "";
         err.classList.add("hidden");
         if (bypass) bypass.classList.toggle("hidden", isGasConnected);
-        setTimeout(() => pin.focus(), 100);
+        refreshLoginLockoutState();
+        if (!pin.disabled) setTimeout(() => pin.focus(), 100);
       }
       if (t === "admin") {
         document.getElementById("gas-url-input").value = WEB_APP_URL;
@@ -1438,6 +1452,9 @@
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         const params = new URLSearchParams({ action });
+        if (options.queryParams && typeof options.queryParams === "object") {
+          Object.entries(options.queryParams).forEach(([k, v]) => params.set(k, String(v)));
+        }
         if (!payload) params.set("_", String(Date.now()) + "_" + attempt);
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -2168,9 +2185,101 @@
       }
     });
 
-    // ===== ADMIN ACTIONS =====
+    // ===== ADMIN LOGIN DENGAN AUTO-SUBMIT & LOCKOUT 5 MENIT =====
+    function getLoginGuard() {
+      try {
+        const raw = localStorage.getItem(LOGIN_GUARD_KEY);
+        const parsed = raw ? JSON.parse(raw) : { attempts: 0, lockedUntil: 0 };
+        if (parsed.lockedUntil && Date.now() >= parsed.lockedUntil) {
+          const clean = { attempts: 0, lockedUntil: 0 };
+          localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify(clean));
+          return clean;
+        }
+        return parsed;
+      } catch {
+        return { attempts: 0, lockedUntil: 0 };
+      }
+    }
+
+    function saveLoginGuard(state) {
+      try {
+        localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function formatCountdown(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function refreshLoginLockoutState() {
+      const guard = getLoginGuard();
+      const pinEl = document.getElementById("pinInput");
+      const btn = document.getElementById("loginBtn");
+      const lockBox = document.getElementById("login-lockout-box");
+      const timerEl = document.getElementById("login-countdown-timer");
+      const shieldIcon = document.getElementById("login-shield-icon");
+      const errEl = document.getElementById("errorMsg");
+
+      if (lockoutTimerInterval) {
+        clearInterval(lockoutTimerInterval);
+        lockoutTimerInterval = null;
+      }
+
+      if (guard.lockedUntil && Date.now() < guard.lockedUntil) {
+        pinEl.disabled = true;
+        pinEl.value = "";
+        btn.disabled = true;
+        errEl.classList.add("hidden");
+        lockBox.classList.remove("hidden");
+        if (shieldIcon) {
+          shieldIcon.className = "w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3 text-3xl transition-colors";
+          shieldIcon.innerHTML = '<i class="fas fa-lock"></i>';
+        }
+
+        const tick = () => {
+          const rem = guard.lockedUntil - Date.now();
+          if (rem <= 0) {
+            clearInterval(lockoutTimerInterval);
+            lockoutTimerInterval = null;
+            saveLoginGuard({ attempts: 0, lockedUntil: 0 });
+            refreshLoginLockoutState();
+            toast("Waktu tunggu selesai, silakan masukkan PIN kembali.");
+            return;
+          }
+          if (timerEl) timerEl.textContent = formatCountdown(rem);
+        };
+
+        tick();
+        lockoutTimerInterval = setInterval(tick, 1000);
+        return true;
+      }
+
+      pinEl.disabled = false;
+      btn.disabled = false;
+      lockBox.classList.add("hidden");
+      if (shieldIcon) {
+        shieldIcon.className = "w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3 text-3xl transition-colors";
+        shieldIcon.innerHTML = '<i class="fas fa-user-shield"></i>';
+      }
+      return false;
+    }
+
+    // Auto-submit langsung saat 4 digit angka diketik
+    document.getElementById("pinInput").addEventListener("input", function() {
+      this.value = this.value.replace(/\D/g, "").slice(0, 4);
+      if (this.value.length === 4 && !loginInFlight && !this.disabled) {
+        document.getElementById("login-form").requestSubmit();
+      }
+    });
+
     async function handleLogin(e) {
       e.preventDefault();
+      if (loginInFlight) return;
+      if (refreshLoginLockoutState()) return;
+
       const pinEl = document.getElementById("pinInput");
       const errEl = document.getElementById("errorMsg");
       const loadEl = document.getElementById("login-loading");
@@ -2192,29 +2301,61 @@
         return;
       }
 
+      loginInFlight = true;
       loadEl.classList.remove("hidden");
       btn.disabled = true;
+      pinEl.disabled = true;
 
       try {
-        const data = await requestAppsScript("getAdmin", null, { timeout: 20000, retries: 1 });
-        const admins = Array.isArray(data) ? data : (data?.data || data?.admins || []);
-        const valid = admins.find(a => String(a.pin ?? "").trim() === pin && String(a.status ?? "Aktif").trim().toLowerCase() === "aktif");
+        const res = await requestAppsScript("verifyAdmin", null, {
+          timeout: 15000,
+          retries: 0,
+          queryParams: { pin, client_id: getClientId() }
+        });
 
-        if (!valid) {
-          errEl.textContent = "PIN salah atau akun tidak aktif.";
-          errEl.classList.remove("hidden");
-        } else {
+        if (res && res.valid === true) {
+          saveLoginGuard({ attempts: 0, lockedUntil: 0 });
           isAdmin = true;
           toast("Login Admin Berhasil");
           showTab("admin");
+          return;
+        }
+
+        // Jika server mengunci (3x gagal)
+        if (res && res.locked === true) {
+          const waitMs = (Number(res.remainingSeconds) || 300) * 1000;
+          saveLoginGuard({ attempts: 3, lockedUntil: Date.now() + waitMs });
+          refreshLoginLockoutState();
+          toast("PIN salah 3 kali. Tunggu 5 menit untuk mencoba kembali.", "error");
+          return;
+        }
+
+        // Jika PIN salah (< 3x)
+        const guard = getLoginGuard();
+        const nextAttempts = Number(res?.attempts) || (guard.attempts + 1);
+        if (nextAttempts >= 3) {
+          saveLoginGuard({ attempts: 3, lockedUntil: Date.now() + 5 * 60 * 1000 });
+          refreshLoginLockoutState();
+          toast("PIN salah 3 kali. Tunggu 5 menit untuk mencoba kembali.", "error");
+        } else {
+          saveLoginGuard({ attempts: nextAttempts, lockedUntil: 0 });
+          const sisa = 3 - nextAttempts;
+          errEl.textContent = `PIN salah! Sisa kesempatan mencoba: ${sisa}x`;
+          errEl.classList.remove("hidden");
+          pinEl.value = "";
+          pinEl.disabled = false;
+          btn.disabled = false;
+          setTimeout(() => pinEl.focus(), 60);
         }
       } catch (err) {
         errEl.textContent = briefApiError(err);
         errEl.classList.remove("hidden");
+        pinEl.disabled = false;
+        btn.disabled = false;
         if (bypass) bypass.classList.remove("hidden");
       } finally {
+        loginInFlight = false;
         loadEl.classList.add("hidden");
-        btn.disabled = false;
       }
     }
 
