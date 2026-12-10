@@ -1,4 +1,4 @@
-const CACHE_NAME = "sistem-inventaris-v2.1";
+const CACHE_NAME = "sistem-inventaris-barang-v2.1";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
